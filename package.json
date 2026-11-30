@@ -1,0 +1,10 @@
+{
+  "name": "portfolio-jenny",
+  "version": "1.0.0",
+  "description": "Zero-dependency Ultra-HD Photography & Visual Arts Portfolio with Admin Album & Photo Upload",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}
