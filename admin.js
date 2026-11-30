@@ -1380,7 +1380,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
 
       if (!loggedIn) {
         // Static hosting mode (Cloudflare Pages)
-        if (pwd !== 'admin123') throw new Error('Senha incorreta');
+        if (pwd !== '652213') throw new Error('Senha incorreta');
         hasNodeBackend = false;
         token = 'static_admin_session';
       }

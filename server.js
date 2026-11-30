@@ -28,7 +28,7 @@ loadEnvFile('.env.local');
 loadEnvFile('.env');
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '652213';
 const DATA_FILE = path.join(__dirname, 'data', 'portfolio.json');
 const SUPABASE_CONFIG_FILE = path.join(__dirname, 'data', 'supabase.config.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');

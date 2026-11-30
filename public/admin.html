@@ -546,11 +546,11 @@
   <div class="login-screen" id="login-screen">
     <span class="mono-title">▪ ACESSO RESTRITO AO PORTFÓLIO</span>
     <h1 style="font-family:'Inter Display',sans-serif;font-size:28px;margin:0;text-transform:uppercase">ENTRAR NO PAINEL</h1>
-    <p style="margin:0;color:var(--gray);font-size:13px">Digite a senha de administrador para gerenciar álbuns, cores, frases, WhatsApp e Supabase. (Padrão: <code>admin123</code>)</p>
+    <p style="margin:0;color:var(--gray);font-size:13px">Digite a senha de administrador para gerenciar álbuns, cores, frases, WhatsApp e Supabase.</p>
     <form id="login-form" style="display:flex;flex-direction:column;gap:14px">
       <div class="field">
         <label>SENHA DE ADMINISTRADOR</label>
-        <input type="password" id="login-password" value="admin123" required>
+        <input type="password" id="login-password" value="" placeholder="Digite sua senha..." autocomplete="current-password" required>
       </div>
       <button type="submit" class="btn btn-primary">ACESSAR PAINEL &rarr;</button>
       <p id="login-error" style="color:#dc2626;font-family:'Geist Mono',monospace;font-size:12px;margin:0;display:none"></p>
