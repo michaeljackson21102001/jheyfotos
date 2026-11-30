@@ -1,0 +1,689 @@
+(function () {
+  let state = {
+    settings: {},
+    albums: [],
+    activeCategory: 'ALL',
+    albumGridCols: 2,
+    lightbox: {
+      open: false,
+      photos: [],
+      index: 0,
+      zoomed: false
+    }
+  };
+
+  const appRoot = document.getElementById('app-root');
+  const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+  const mobileDrawer = document.getElementById('mobile-drawer');
+
+  function esc(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '';
+    try {
+      const d = new Date(dateStr + 'T12:00:00');
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch {
+      return dateStr;
+    }
+  }
+
+  // Build WhatsApp URL with pre-defined message
+  function buildWhatsAppUrl(wa) {
+    if (!wa || !wa.number) return '#';
+    const cleanNum = String(wa.number).replace(/\D+/g, '');
+    const msg = encodeURIComponent(wa.message || '');
+    return `https://wa.me/${cleanNum}${msg ? `?text=${msg}` : ''}`;
+  }
+
+  // Apply customizable theme colors & borders from settings.theme
+  function applyTheme(theme = {}) {
+    const root = document.documentElement;
+    if (theme.bgColor) root.style.setProperty('--bg', theme.bgColor);
+    if (theme.cardBgColor) root.style.setProperty('--card-bg', theme.cardBgColor);
+    if (theme.textColor) root.style.setProperty('--fg', theme.textColor);
+    if (theme.mutedColor) root.style.setProperty('--gray-text', theme.mutedColor);
+    if (theme.accentColor) root.style.setProperty('--accent', theme.accentColor);
+    if (theme.heroHighlightColor) root.style.setProperty('--hero-highlight', theme.heroHighlightColor);
+    if (theme.borderColor) root.style.setProperty('--border-black', theme.borderColor);
+    if (theme.borderWidth !== undefined) root.style.setProperty('--border-w', `${Number(theme.borderWidth)}px`);
+  }
+
+  // Parse Hero Markup string: {TEXT} -> Utara Variable font, *TEXT* -> Light Italic, plain -> Inter Display Bold
+  function parseHeroMarkupToHtml(markup) {
+    const tokenRegex = /(\{[^{}]+\}|\*[^*]+\*)/g;
+    const parts = String(markup).split(tokenRegex);
+    return parts.filter(Boolean).map((part) => {
+      if (part.startsWith('{') && part.endsWith('}')) {
+        const inner = part.slice(1, -1);
+        return `<span class="font-utara"><strong>${esc(inner)}</strong></span>`;
+      }
+      if (part.startsWith('*') && part.endsWith('*')) {
+        const inner = part.slice(1, -1);
+        return `<span class="font-italic"><strong>${esc(inner)}</strong></span>`;
+      }
+      return `<strong>${esc(part)}</strong>`;
+    }).join('');
+  }
+
+  // Build mixed-typography Hero statement
+  function renderHeroStatement(settings) {
+    if (settings.heroMarkup && String(settings.heroMarkup).trim()) {
+      return parseHeroMarkupToHtml(settings.heroMarkup);
+    }
+    if (Array.isArray(settings.heroSegments) && settings.heroSegments.length > 0) {
+      return settings.heroSegments.map((seg) => {
+        if (seg.font === 'utara') {
+          return `<span class="font-utara"><strong>${esc(seg.text)}</strong></span>`;
+        }
+        if (seg.font === 'italic') {
+          return `<span class="font-italic"><strong>${esc(seg.text)}</strong></span>`;
+        }
+        return `<strong>${esc(seg.text)}</strong>`;
+      }).join('');
+    }
+    return `<strong>${esc(settings.heroCustomText || "I'M MILLENA, A PHOTOGRAPHER AND VISUAL ARTIST.")}</strong>`;
+  }
+
+  // Update Header, Footer, Theme & WhatsApp buttons
+  function syncShell() {
+    const s = state.settings || {};
+    const count = state.albums.length;
+
+    applyTheme(s.theme || {});
+
+    if (s.pageTitle) document.title = s.pageTitle;
+    const artistEl = document.getElementById('nav-artist-name');
+    const jobEl = document.getElementById('nav-job-title');
+    const monoEl = document.getElementById('nav-monogram');
+    const navCount = document.getElementById('nav-works-count');
+    const drawerCount = document.getElementById('drawer-works-count');
+    const mobileCount = document.getElementById('mobile-works-count');
+    const footerEmail = document.getElementById('footer-email');
+    const footerInsta = document.getElementById('footer-insta');
+
+    if (artistEl && s.artistName) artistEl.textContent = s.artistName;
+    if (jobEl && s.jobTitle) jobEl.textContent = s.jobTitle;
+    if (monoEl) monoEl.textContent = s.artistMonogram || (s.artistName ? s.artistName[0] : 'M');
+    if (navCount) navCount.textContent = `[${count}]`;
+    if (drawerCount) drawerCount.textContent = `[${count}]`;
+    if (mobileCount) mobileCount.textContent = `WORKS [${count}]`;
+
+    if (footerEmail && s.email) {
+      footerEmail.href = `mailto:${s.email}`;
+      footerEmail.textContent = `MAIL: ${s.email.toUpperCase()}`;
+    }
+    if (footerInsta && s.instagram) {
+      footerInsta.href = s.instagramUrl || 'https://www.instagram.com/';
+      footerInsta.textContent = `INSTA: ${s.instagram}`;
+    }
+
+    // WhatsApp integration
+    const wa = s.whatsapp || {};
+    const waUrl = buildWhatsAppUrl(wa);
+    const waEnabled = wa.enabled !== false && Boolean(wa.number);
+
+    const fab = document.getElementById('whatsapp-fab');
+    const fabText = document.getElementById('whatsapp-fab-text');
+    const navWaItem = document.getElementById('nav-wa-item');
+    const navWaLink = document.getElementById('nav-wa-link');
+    const drawerWaItem = document.getElementById('drawer-wa-item');
+    const drawerWaLink = document.getElementById('drawer-wa-link');
+    const footerWaLi = document.getElementById('footer-wa-li');
+    const footerWaLink = document.getElementById('footer-wa-link');
+
+    if (fab) {
+      fab.href = waUrl;
+      fab.classList.toggle('visible', waEnabled && wa.showFloating !== false);
+      fab.classList.toggle('green-style', wa.floatingStyle === 'green');
+      if (fabText) fabText.textContent = wa.buttonText || 'WHATSAPP';
+    }
+    if (navWaItem && navWaLink) {
+      navWaItem.style.display = (waEnabled && wa.showInNav) ? 'flex' : 'none';
+      navWaLink.href = waUrl;
+      navWaLink.textContent = wa.buttonText || 'WHATSAPP';
+    }
+    if (drawerWaItem && drawerWaLink) {
+      drawerWaItem.style.display = (waEnabled && wa.showInNav) ? 'flex' : 'none';
+      drawerWaLink.href = waUrl;
+      drawerWaLink.textContent = `${wa.buttonText || 'WHATSAPP'} ↗`;
+    }
+    if (footerWaLi && footerWaLink) {
+      footerWaLi.style.display = (waEnabled && wa.showInFooter !== false) ? 'block' : 'none';
+      footerWaLink.href = waUrl;
+      footerWaLink.textContent = `WHATSAPP: +${String(wa.number).replace(/\D+/g, '')}`;
+    }
+  }
+
+  // Render an Album Card
+  function renderAlbumCard(album) {
+    const cover = album.cover || (album.photos && album.photos[0]) || {};
+    const src = cover.src || '/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg';
+    const srcset = cover.srcset || `${src} ${cover.width || 3000}w`;
+    const width = cover.width || 3000;
+    const height = cover.height || 4000;
+    const pos = cover.position || 'center';
+    const photoCount = Array.isArray(album.photos) ? album.photos.length : 1;
+
+    return `
+      <article class="work-card" data-album-slug="${esc(album.slug)}" role="link" tabindex="0">
+        <a class="work-card-media" href="/works/${esc(album.slug)}" data-route="/works/${esc(album.slug)}">
+          <figure class="work-card-figure">
+            <img
+              decoding="async"
+              width="${width}"
+              height="${height}"
+              sizes="(min-width: 1200px) max(min(100vw, 2048px) / 3, 240px), (min-width: 810px) and (max-width: 1199.98px) max(min(100vw, 2048px) / 2, 240px), (max-width: 809.98px) max(min(100vw, 2048px), 240px)"
+              srcset="${esc(srcset)}"
+              src="${esc(src)}"
+              alt="${esc(album.title)}"
+              style="object-position: ${esc(pos)}"
+            >
+            <span class="album-photo-count-badge">[${photoCount} ${photoCount === 1 ? 'PHOTO' : 'PHOTOS'}]</span>
+          </figure>
+        </a>
+        <div class="work-card-body">
+          <div class="work-card-text">
+            <p class="work-card-category">${esc(album.category || 'Photography')}</p>
+            <h3 class="work-card-title">
+              <a href="/works/${esc(album.slug)}" data-route="/works/${esc(album.slug)}">${esc(album.title)}</a>
+            </h3>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  // Render Home Page (Hero + Grid of Albums)
+  function renderHome(showFilter = false) {
+    const s = state.settings || {};
+    const heroEnabled = s.heroEnabled !== false;
+    const heroAlign = s.heroAlignment || 'justify';
+
+    const categories = ['ALL', ...new Set(state.albums.map((a) => (a.category || 'Photography').toUpperCase()))];
+    const filteredAlbums = state.activeCategory === 'ALL'
+      ? state.albums
+      : state.albums.filter((a) => (a.category || 'Photography').toUpperCase() === state.activeCategory);
+
+    const filterHtml = (showFilter || categories.length > 2) ? `
+      <div class="filter-bar">
+        <div class="filter-tabs">
+          ${categories.map((cat) => {
+            const count = cat === 'ALL'
+              ? state.albums.length
+              : state.albums.filter((a) => (a.category || 'Photography').toUpperCase() === cat).length;
+            return `<button type="button" class="filter-btn ${state.activeCategory === cat ? 'active' : ''}" data-filter-cat="${esc(cat)}">${esc(cat)} [${count}]</button>`;
+          }).join('')}
+        </div>
+        <span class="mono-label">ULTRA-HD PORTFOLIO</span>
+      </div>
+    ` : '';
+
+    const heroHtml = heroEnabled ? `
+      <div class="hero-section">
+        <h1 class="hero-title" dir="auto" style="text-align:${esc(heroAlign)}">${renderHeroStatement(s)}</h1>
+      </div>
+    ` : `<div class="hero-spacer-when-off"></div>`;
+
+    appRoot.innerHTML = `
+      ${heroHtml}
+      ${filterHtml}
+      <section class="works-section">
+        <div class="cards-grid">
+          ${filteredAlbums.map(renderAlbumCard).join('')}
+        </div>
+      </section>
+    `;
+
+    appRoot.querySelectorAll('[data-filter-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeCategory = btn.getAttribute('data-filter-cat');
+        renderRoute();
+      });
+    });
+
+    appRoot.querySelectorAll('.work-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        const slug = card.getAttribute('data-album-slug');
+        navigateTo(`/works/${slug}`);
+      });
+    });
+  }
+
+  // Render Exclusive Album Detail Page
+  function renderAlbumDetail(slug) {
+    const albumIdx = state.albums.findIndex((a) => a.slug === slug || a.id === slug);
+    const album = state.albums[albumIdx];
+
+    if (!album) {
+      appRoot.innerHTML = `
+        <div class="editorial-page">
+          <p class="mono-label">404 / NOT FOUND</p>
+          <h1 class="album-title-large">ALBUM NOT FOUND</h1>
+          <a href="/" data-route="/" class="back-link">&larr; BACK TO WORKS</a>
+        </div>
+      `;
+      return;
+    }
+
+    const photos = Array.isArray(album.photos) && album.photos.length > 0
+      ? album.photos
+      : (album.cover ? [{ id: 'cover', ...album.cover, caption: album.title }] : []);
+
+    const prevAlbum = state.albums[(albumIdx - 1 + state.albums.length) % state.albums.length];
+    const nextAlbum = state.albums[(albumIdx + 1) % state.albums.length];
+
+    const words = (album.title || '').split(' ');
+    const titleHtml = words.map((w, i) => i === 0 ? `<span class="utara-accent">${esc(w)}</span>` : esc(w)).join(' ');
+
+    appRoot.innerHTML = `
+      <div class="album-view">
+        <div class="album-header">
+          <div class="album-back-bar">
+            <a href="/" data-route="/" class="back-link">&larr; BACK TO ALL WORKS</a>
+            <div class="album-layout-switcher">
+              <span>GRID:</span>
+              <button type="button" class="layout-btn ${state.albumGridCols === 1 ? 'active' : ''}" data-cols="1">1 COL (EDITORIAL)</button>
+              <button type="button" class="layout-btn ${state.albumGridCols === 2 ? 'active' : ''}" data-cols="2">2 COLS</button>
+              <button type="button" class="layout-btn ${state.albumGridCols === 3 ? 'active' : ''}" data-cols="3">3 COLS</button>
+            </div>
+          </div>
+
+          <div class="album-meta-row">
+            <span>▪ ${esc(album.category || 'Photography')}</span>
+            ${album.date ? `<span>▪ ${esc(formatDate(album.date))}</span>` : ''}
+            ${album.location ? `<span>▪ ${esc(album.location)}</span>` : ''}
+            <span>▪ [${photos.length} ${photos.length === 1 ? 'HIGH-RES PHOTO' : 'HIGH-RES PHOTOS'}]</span>
+          </div>
+
+          <h1 class="album-title-large">${titleHtml}</h1>
+          ${album.description ? `<p class="album-description">${esc(album.description)}</p>` : ''}
+        </div>
+
+        <div class="album-photos-grid cols-${state.albumGridCols}" id="album-photos-container">
+          ${photos.map((photo, index) => {
+            const w = Number(photo.width) || 3000;
+            const h = Number(photo.height) || 4000;
+            const isLandscape = w > h * 1.15;
+            const numLabel = String(index + 1).padStart(2, '0');
+            return `
+              <figure class="album-photo-item ${isLandscape ? 'landscape' : ''}" data-photo-index="${index}">
+                <div class="album-photo-wrapper">
+                  <img
+                    decoding="async"
+                    loading="${index < 4 ? 'eager' : 'lazy'}"
+                    width="${w}"
+                    height="${h}"
+                    sizes="${state.albumGridCols === 1 ? 'min(100vw, 1200px)' : '(min-width: 810px) min(50vw, 600px), 100vw'}"
+                    srcset="${esc(photo.srcset || `${photo.src} ${w}w`)}"
+                    src="${esc(photo.src)}"
+                    alt="${esc(photo.caption || `${album.title} - ${numLabel}`)}"
+                  >
+                </div>
+                <figcaption class="album-photo-caption-bar">
+                  <span>[${numLabel}] ${esc(photo.caption || album.title)}</span>
+                  <span>${w} × ${h} PX · CLICK TO EXPAND HD</span>
+                </figcaption>
+              </figure>
+            `;
+          }).join('')}
+        </div>
+
+        ${state.albums.length > 1 ? `
+          <div class="album-nav-footer">
+            <a href="/works/${esc(prevAlbum.slug)}" data-route="/works/${esc(prevAlbum.slug)}" class="album-nav-box">
+              <span class="album-nav-label">&larr; PREVIOUS ALBUM</span>
+              <span class="album-nav-name">${esc(prevAlbum.title)}</span>
+            </a>
+            <a href="/works/${esc(nextAlbum.slug)}" data-route="/works/${esc(nextAlbum.slug)}" class="album-nav-box" style="text-align:right;align-items:flex-end">
+              <span class="album-nav-label">NEXT ALBUM &rarr;</span>
+              <span class="album-nav-name">${esc(nextAlbum.title)}</span>
+            </a>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    appRoot.querySelectorAll('[data-cols]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.albumGridCols = Number(btn.getAttribute('data-cols')) || 2;
+        renderAlbumDetail(slug);
+      });
+    });
+
+    appRoot.querySelectorAll('[data-photo-index]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.getAttribute('data-photo-index')) || 0;
+        openLightbox(photos, idx, album.title);
+      });
+    });
+  }
+
+  // Render About Page
+  function renderAbout() {
+    const s = state.settings || {};
+    const specs = Array.isArray(s.aboutSpecialties)
+      ? s.aboutSpecialties
+      : ['Concert Photography', 'Tour Documentation', 'Editorial & Portraits', 'Visual Design'];
+
+    const coverAlbum = state.albums[0];
+    const portraitSrc = (coverAlbum && coverAlbum.cover && coverAlbum.cover.src) || '/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg';
+
+    appRoot.innerHTML = `
+      <div class="editorial-page">
+        <h1 class="hero-title" style="text-align:left">
+          <span class="font-utara"><strong>ABOUT</strong></span>
+          <strong> ${esc(s.artistName || 'MILLENA KRÁS')}</strong>
+        </h1>
+
+        <div class="editorial-grid">
+          <div class="editorial-col" style="padding:0;justify-content:space-between">
+            <img src="${esc(portraitSrc)}" alt="${esc(s.artistName)}" style="width:100%;height:100%;max-height:540px;object-fit:cover;display:block">
+          </div>
+          <div class="editorial-col">
+            <span class="mono-label">▪ BIOGRAPHY & VISION</span>
+            <h2 style="font-family:'Inter Display',sans-serif;font-size:28px;line-height:1.2em;text-transform:uppercase">
+              ${esc(s.aboutTitle || 'CAPTURING THE RAW ATMOSPHERE OF LIVE SHOWS & VISUAL CULTURE.')}
+            </h2>
+            <div class="editorial-body">${esc(s.aboutText || '')}</div>
+
+            <div style="margin-top:16px">
+              <span class="mono-label" style="display:block;margin-bottom:12px">▪ SPECIALTIES & DISCIPLINES</span>
+              <ul class="specialties-list">
+                ${specs.map((item, idx) => `
+                  <li>
+                    <span>${esc(item)}</span>
+                    <span style="color:var(--gray-text)">[0${idx + 1}]</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Render Contact Page (Includes direct WhatsApp button too)
+  function renderContact() {
+    const s = state.settings || {};
+    const wa = s.whatsapp || {};
+    const waUrl = buildWhatsAppUrl(wa);
+    const waEnabled = wa.enabled !== false && Boolean(wa.number);
+
+    appRoot.innerHTML = `
+      <div class="editorial-page">
+        <h1 class="hero-title" style="text-align:left">
+          <span class="font-utara"><strong>GET IN</strong></span>
+          <strong> TOUCH</strong>
+        </h1>
+
+        <div class="editorial-grid">
+          <div class="editorial-col">
+            <span class="mono-label">▪ DIRECT CHANNELS</span>
+            <p class="editorial-body">Available for live concert photography, tour documentation, artist portraits, and visual design projects.</p>
+            <ul class="specialties-list" style="margin-top:12px">
+              <li>
+                <span>EMAIL</span>
+                <a href="mailto:${esc(s.email || 'hello@millenakras.com')}" style="text-decoration:underline">${esc(s.email || 'hello@millenakras.com')}</a>
+              </li>
+              <li>
+                <span>INSTAGRAM</span>
+                <a href="${esc(s.instagramUrl || '#')}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(s.instagram || '@millenakras')}</a>
+              </li>
+              ${waEnabled ? `
+              <li>
+                <span>WHATSAPP DIRETO</span>
+                <a href="${esc(waUrl)}" target="_blank" rel="noopener" style="text-decoration:underline">CHAMAR NO WHATSAPP &rarr;</a>
+              </li>
+              ` : ''}
+              <li>
+                <span>BASE</span>
+                <span>${esc(s.aboutLocation || 'BRAZIL / WORLDWIDE')}</span>
+              </li>
+            </ul>
+            ${waEnabled ? `
+              <a href="${esc(waUrl)}" target="_blank" rel="noopener" style="margin-top:12px;background:var(--accent);color:var(--bg);padding:16px;text-align:center;font-family:'Geist Mono',monospace;font-size:13px;text-transform:uppercase;display:block;border:var(--border-w) solid var(--border-black)">
+                ▪ INICIAR CONVERSA NO WHATSAPP &rarr;
+              </a>
+            ` : ''}
+          </div>
+
+          <div class="editorial-col">
+            <span class="mono-label">▪ SEND AN INQUIRY</span>
+            <form id="contact-form" style="display:flex;flex-direction:column;gap:16px">
+              <input type="text" required placeholder="YOUR NAME" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none">
+              <input type="email" required placeholder="YOUR EMAIL" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none">
+              <textarea rows="5" required placeholder="PROJECT DETAILS / TOUR DATES / INQUIRY" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none;resize:vertical"></textarea>
+              <button type="submit" style="background:var(--accent);color:var(--bg);border:none;padding:16px;font-family:'Geist Mono',monospace;font-size:13px;text-transform:uppercase;cursor:pointer">SEND MESSAGE &rarr;</button>
+              <p id="contact-feedback" class="mono-label" style="color:var(--fg);display:none"></p>
+            </form>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const form = document.getElementById('contact-form');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fb = document.getElementById('contact-feedback');
+        fb.style.display = 'block';
+        fb.textContent = `▪ THANK YOU! MESSAGE READY FOR ${(s.email || 'HELLO@MILLENAKRAS.COM').toUpperCase()}.`;
+        form.reset();
+      });
+    }
+  }
+
+  // =========================================================
+  // LIGHTBOX LOGIC (100% Original Quality & 1:1 Zoom)
+  // =========================================================
+  const lbOverlay = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lb-img');
+  const lbStage = document.getElementById('lb-stage');
+  const lbCounter = document.getElementById('lb-counter');
+  const lbCaption = document.getElementById('lb-caption');
+  const lbResolution = document.getElementById('lb-resolution');
+  const lbZoomBtn = document.getElementById('lb-zoom-btn');
+  const lbDownloadBtn = document.getElementById('lb-download-btn');
+  const lbCloseBtn = document.getElementById('lb-close-btn');
+  const lbPrevBtn = document.getElementById('lb-prev-btn');
+  const lbNextBtn = document.getElementById('lb-next-btn');
+
+  function openLightbox(photos, index, albumTitle) {
+    state.lightbox.open = true;
+    state.lightbox.photos = photos;
+    state.lightbox.index = index;
+    state.lightbox.albumTitle = albumTitle || '';
+    state.lightbox.zoomed = false;
+    lbOverlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    updateLightboxSlide();
+  }
+
+  function closeLightbox() {
+    state.lightbox.open = false;
+    state.lightbox.zoomed = false;
+    lbStage.classList.remove('zoomed');
+    lbOverlay.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function toggleLightboxZoom() {
+    state.lightbox.zoomed = !state.lightbox.zoomed;
+    if (state.lightbox.zoomed) {
+      lbStage.classList.add('zoomed');
+      lbZoomBtn.textContent = '[-] FIT TO SCREEN';
+    } else {
+      lbStage.classList.remove('zoomed');
+      lbZoomBtn.textContent = '[+] ZOOM 1:1 ORIGINAL';
+    }
+  }
+
+  function updateLightboxSlide() {
+    const { photos, index, albumTitle } = state.lightbox;
+    const photo = photos[index];
+    if (!photo) return;
+
+    state.lightbox.zoomed = false;
+    lbStage.classList.remove('zoomed');
+    lbZoomBtn.textContent = '[+] ZOOM 1:1 ORIGINAL';
+
+    lbImg.src = photo.src;
+    lbImg.alt = photo.caption || albumTitle;
+    lbDownloadBtn.href = photo.src;
+
+    const cur = String(index + 1).padStart(2, '0');
+    const tot = String(photos.length).padStart(2, '0');
+    lbCounter.textContent = `${cur} / ${tot} — ${albumTitle.toUpperCase()}`;
+    lbCaption.textContent = photo.caption || albumTitle;
+    lbResolution.textContent = `${photo.width || 3000} × ${photo.height || 4000} PX · MASTER QUALITY`;
+  }
+
+  function nextSlide() {
+    const len = state.lightbox.photos.length;
+    if (!len) return;
+    state.lightbox.index = (state.lightbox.index + 1) % len;
+    updateLightboxSlide();
+  }
+
+  function prevSlide() {
+    const len = state.lightbox.photos.length;
+    if (!len) return;
+    state.lightbox.index = (state.lightbox.index - 1 + len) % len;
+    updateLightboxSlide();
+  }
+
+  lbCloseBtn.addEventListener('click', closeLightbox);
+  lbZoomBtn.addEventListener('click', toggleLightboxZoom);
+  lbImg.addEventListener('click', toggleLightboxZoom);
+  lbNextBtn.addEventListener('click', nextSlide);
+  lbPrevBtn.addEventListener('click', prevSlide);
+
+  document.addEventListener('keydown', (e) => {
+    if (!state.lightbox.open) return;
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowRight') nextSlide();
+    if (e.key === 'ArrowLeft') prevSlide();
+  });
+
+  // =========================================================
+  // ROUTING & NAVIGATION
+  // =========================================================
+  function closeMobileDrawer() {
+    mobileMenuBtn.classList.remove('open');
+    mobileDrawer.classList.remove('open');
+  }
+
+  mobileMenuBtn.addEventListener('click', () => {
+    mobileMenuBtn.classList.toggle('open');
+    mobileDrawer.classList.toggle('open');
+  });
+
+  function navigateTo(path) {
+    closeMobileDrawer();
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    renderRoute();
+  }
+
+  document.addEventListener('click', (e) => {
+    const routeEl = e.target.closest('[data-route]');
+    if (routeEl) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      navigateTo(routeEl.getAttribute('data-route'));
+    }
+  });
+
+  window.addEventListener('popstate', () => {
+    closeMobileDrawer();
+    renderRoute();
+  });
+
+  function renderRoute() {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+
+    document.querySelectorAll('.nav-link[data-route]').forEach((a) => {
+      const r = a.getAttribute('data-route');
+      a.classList.toggle('active', r === path || (r === '/works' && path.startsWith('/works')));
+    });
+
+    if (path === '/' || path === '/index.html') {
+      renderHome(false);
+    } else if (path === '/works') {
+      renderHome(true);
+    } else if (path.startsWith('/works/')) {
+      const slug = decodeURIComponent(path.replace('/works/', ''));
+      renderAlbumDetail(slug);
+    } else if (path === '/about') {
+      renderAbout();
+    } else if (path === '/contact') {
+      renderContact();
+    } else {
+      renderHome(false);
+    }
+  }
+
+  const SUPABASE_URL = 'https://vrnzypluiwgktqkjekrt.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZybnp5cGx1aXdna3Rxa2pla3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzE3NTUsImV4cCI6MjExMTY0Nzc1NX0.reWv-OHYb18zGWoBloZHX_2AgPq1Mpbpm_Kj_7DLqHY';
+
+  async function fetchPortfolioData() {
+    // 1. Try local Node API first (if running via node server.js)
+    try {
+      const apiRes = await fetch('/api/portfolio');
+      const ct = apiRes.headers.get('content-type') || '';
+      if (apiRes.ok && ct.includes('application/json')) {
+        const data = await apiRes.json();
+        if (data && Array.isArray(data.albums) && data.albums.length > 0) {
+          return data;
+        }
+      }
+    } catch (e) {}
+
+    // 2. Try Supabase Cloud DB directly (works on Cloudflare Pages / static hosting)
+    try {
+      const sbRes = await fetch(`${SUPABASE_URL}/rest/v1/portfolio_store?id=eq.main&select=data`, {
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      if (sbRes.ok) {
+        const rows = await sbRes.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].data && Array.isArray(rows[0].data.albums)) {
+          return rows[0].data;
+        }
+      }
+    } catch (e) {}
+
+    // 3. Fallback to bundled /portfolio.json
+    const staticRes = await fetch('/portfolio.json');
+    return await staticRes.json();
+  }
+
+  async function init() {
+    try {
+      const data = await fetchPortfolioData();
+      state.settings = data.settings || {};
+      state.albums = Array.isArray(data.albums) ? data.albums : [];
+      syncShell();
+      renderRoute();
+    } catch (err) {
+      console.error('Failed to load portfolio data:', err);
+    }
+  }
+
+  init();
+})();

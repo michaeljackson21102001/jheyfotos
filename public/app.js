@@ -636,10 +636,46 @@
     }
   }
 
+  const SUPABASE_URL = 'https://vrnzypluiwgktqkjekrt.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZybnp5cGx1aXdna3Rxa2pla3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzE3NTUsImV4cCI6MjExMTY0Nzc1NX0.reWv-OHYb18zGWoBloZHX_2AgPq1Mpbpm_Kj_7DLqHY';
+
+  async function fetchPortfolioData() {
+    // 1. Try local Node API first (if running via node server.js)
+    try {
+      const apiRes = await fetch('/api/portfolio');
+      const ct = apiRes.headers.get('content-type') || '';
+      if (apiRes.ok && ct.includes('application/json')) {
+        const data = await apiRes.json();
+        if (data && Array.isArray(data.albums) && data.albums.length > 0) {
+          return data;
+        }
+      }
+    } catch (e) {}
+
+    // 2. Try Supabase Cloud DB directly (works on Cloudflare Pages / static hosting)
+    try {
+      const sbRes = await fetch(`${SUPABASE_URL}/rest/v1/portfolio_store?id=eq.main&select=data`, {
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      if (sbRes.ok) {
+        const rows = await sbRes.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].data && Array.isArray(rows[0].data.albums)) {
+          return rows[0].data;
+        }
+      }
+    } catch (e) {}
+
+    // 3. Fallback to bundled /portfolio.json
+    const staticRes = await fetch('/portfolio.json');
+    return await staticRes.json();
+  }
+
   async function init() {
     try {
-      const res = await fetch('/api/portfolio');
-      const data = await res.json();
+      const data = await fetchPortfolioData();
       state.settings = data.settings || {};
       state.albums = Array.isArray(data.albums) ? data.albums : [];
       syncShell();

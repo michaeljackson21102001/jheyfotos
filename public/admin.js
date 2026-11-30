@@ -1,13 +1,49 @@
 (function () {
   const TOKEN_KEY = 'portfolio_admin_token';
+  const SB_CFG_KEY = 'portfolio_supabase_cfg';
+  const DEFAULT_SB_URL = 'https://vrnzypluiwgktqkjekrt.supabase.co';
+  const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZybnp5cGx1aXdna3Rxa2pla3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzE3NTUsImV4cCI6MjExMTY0Nzc1NX0.reWv-OHYb18zGWoBloZHX_2AgPq1Mpbpm_Kj_7DLqHY';
+  const DEFAULT_SQL_SCRIPT = `CREATE TABLE IF NOT EXISTS public.portfolio_store (
+  id TEXT PRIMARY KEY DEFAULT 'main',
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE public.portfolio_store ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Leitura publica do portfolio" ON public.portfolio_store;
+CREATE POLICY "Leitura publica do portfolio" ON public.portfolio_store FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Escrita do portfolio via painel admin" ON public.portfolio_store;
+CREATE POLICY "Escrita do portfolio via painel admin" ON public.portfolio_store FOR ALL USING (true) WITH CHECK (true);
+INSERT INTO storage.buckets (id, name, public) VALUES ('portfolio', 'portfolio', true) ON CONFLICT (id) DO UPDATE SET public = true;
+DROP POLICY IF EXISTS "Fotos publicas para visualizacao" ON storage.objects;
+CREATE POLICY "Fotos publicas para visualizacao" ON storage.objects FOR SELECT USING (bucket_id = 'portfolio');
+DROP POLICY IF EXISTS "Upload de fotos pelo painel admin" ON storage.objects;
+CREATE POLICY "Upload de fotos pelo painel admin" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'portfolio');
+DROP POLICY IF EXISTS "Atualizacao de fotos pelo painel admin" ON storage.objects;
+CREATE POLICY "Atualizacao de fotos pelo painel admin" ON storage.objects FOR UPDATE USING (bucket_id = 'portfolio');
+DROP POLICY IF EXISTS "Exclusao de fotos pelo painel admin" ON storage.objects;
+CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELETE USING (bucket_id = 'portfolio');`;
+
   let token = localStorage.getItem(TOKEN_KEY) || '';
+  let hasNodeBackend = false;
+
+  function getBrowserSbConfig() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(SB_CFG_KEY)) || {}; } catch (e) {}
+    return {
+      url: (saved.url || DEFAULT_SB_URL).replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, ''),
+      key: saved.key || DEFAULT_SB_KEY,
+      bucket: saved.bucket || 'portfolio',
+      enabled: saved.enabled !== false
+    };
+  }
+
   let state = {
     settings: {},
     albums: [],
     selectedAlbumId: null,
     mode: 'album', // 'album' | 'customize' | 'supabase'
     uploadOptimizationMode: 'webp4k', // 'webp4k' | 'webp6k' | 'original'
-    supabaseConfig: { url: '', keyMasked: '', hasKey: false, bucket: 'portfolio', enabled: false, sqlScript: '' }
+    supabaseConfig: { ...getBrowserSbConfig(), hasKey: true, keyMasked: 'eyJhbGciOiJI..._7DLqHY', sqlScript: DEFAULT_SQL_SCRIPT }
   };
 
   const loginScreen = document.getElementById('login-screen');
@@ -45,23 +81,269 @@
     tabSupabaseBtn.classList.toggle('active-tab', state.mode === 'supabase');
   }
 
-  async function apiFetch(url, options = {}) {
-    const headers = {
-      ...(options.headers || {}),
-      'Authorization': `Bearer ${token}`
-    };
-    if (options.body && typeof options.body === 'object' && !(options.body instanceof Blob) && !(options.body instanceof ArrayBuffer)) {
-      headers['Content-Type'] = 'application/json';
-      options.body = JSON.stringify(options.body);
+  function slugify(text) {
+    return String(text || 'album')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'album';
+  }
+
+  async function sbReadPortfolio() {
+    const sb = getBrowserSbConfig();
+    if (sb.enabled && sb.url && sb.key) {
+      try {
+        const res = await fetch(`${sb.url}/rest/v1/portfolio_store?id=eq.main&select=data`, {
+          headers: { 'apikey': sb.key, 'Authorization': `Bearer ${sb.key}` }
+        });
+        if (res.ok) {
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows.length > 0 && rows[0].data && Array.isArray(rows[0].data.albums)) {
+            return rows[0].data;
+          }
+        }
+      } catch (e) {}
     }
-    const res = await fetch(url, { ...options, headers });
-    if (res.status === 401) {
-      logout();
-      throw new Error('Sessão expirada');
+    const staticRes = await fetch('/portfolio.json');
+    const seed = await staticRes.json();
+    try { await sbWritePortfolio(seed); } catch (e) {}
+    return seed;
+  }
+
+  async function sbWritePortfolio(data) {
+    const sb = getBrowserSbConfig();
+    if (!sb.enabled || !sb.url || !sb.key) return data;
+    const res = await fetch(`${sb.url}/rest/v1/portfolio_store`, {
+      method: 'POST',
+      headers: {
+        'apikey': sb.key,
+        'Authorization': `Bearer ${sb.key}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({ id: 'main', data, updated_at: new Date().toISOString() })
+    });
+    if (!res.ok) {
+      const errTxt = await res.text();
+      throw new Error(`Execute o script SQL no Supabase primeiro! (${res.status}: ${errTxt})`);
     }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Erro na requisição');
     return data;
+  }
+
+  async function uploadPhotoBlob(albumId, photoId, variant, ext, blob) {
+    // Try Node backend first if running locally
+    if (hasNodeBackend) {
+      try {
+        const r = await fetch(`/api/upload-file?albumId=${encodeURIComponent(albumId)}&photoId=${photoId}&variant=${variant}&ext=${encodeURIComponent(ext)}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: blob
+        });
+        const ct = r.headers.get('content-type') || '';
+        if (r.ok && ct.includes('application/json')) return await r.json();
+      } catch (e) {}
+    }
+
+    // Direct upload to Supabase Storage from browser (Cloudflare Pages compatible)
+    const sb = getBrowserSbConfig();
+    const cleanAlbum = slugify(albumId);
+    const filename = variant === 'orig' ? `${photoId}${ext}` : `${photoId}_${variant}${ext}`;
+    const objectPath = `${cleanAlbum}/${filename}`;
+    const uploadUrl = `${sb.url}/storage/v1/object/${sb.bucket}/${objectPath}`;
+
+    const sbRes = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: {
+        'apikey': sb.key,
+        'Authorization': `Bearer ${sb.key}`,
+        'Content-Type': blob.type || 'image/webp',
+        'x-upsert': 'true',
+        'Cache-Control': 'max-age=31536000'
+      },
+      body: blob
+    });
+
+    if (!sbRes.ok) {
+      const errTxt = await sbRes.text();
+      throw new Error(`Supabase Storage (${sbRes.status}): Execute o SQL no Supabase para criar o bucket 'portfolio'. (${errTxt})`);
+    }
+
+    return {
+      ok: true,
+      storage: 'supabase',
+      url: `${sb.url}/storage/v1/object/public/${sb.bucket}/${objectPath}`,
+      size: blob.size,
+      photoId,
+      variant
+    };
+  }
+
+  async function apiFetch(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const rawBody = options.body;
+
+    // 1. Try local Node API if available
+    if (hasNodeBackend) {
+      try {
+        const headers = { ...(options.headers || {}), 'Authorization': `Bearer ${token}` };
+        let bodyToSend = rawBody;
+        if (rawBody && typeof rawBody === 'object' && !(rawBody instanceof Blob)) {
+          headers['Content-Type'] = 'application/json';
+          bodyToSend = JSON.stringify(rawBody);
+        }
+        const res = await fetch(url, { ...options, method, headers, body: bodyToSend });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          if (res.status === 401) { logout(); throw new Error('Sessão expirada'); }
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Erro na requisição');
+          return data;
+        }
+      } catch (e) {
+        if (e.message === 'Sessão expirada') throw e;
+      }
+    }
+
+    // 2. Direct Browser -> Supabase Cloud execution (for Cloudflare Pages / Static Deploy)
+    if (url === '/api/portfolio' && method === 'GET') {
+      return await sbReadPortfolio();
+    }
+
+    if (url === '/api/supabase/config' && method === 'GET') {
+      const sb = getBrowserSbConfig();
+      return {
+        ok: true,
+        url: sb.url,
+        keyMasked: sb.key ? `${sb.key.slice(0, 12)}...${sb.key.slice(-6)}` : '',
+        hasKey: Boolean(sb.key),
+        bucket: sb.bucket,
+        enabled: sb.enabled,
+        sqlScript: DEFAULT_SQL_SCRIPT
+      };
+    }
+
+    if (url === '/api/supabase/config' && method === 'POST') {
+      const current = getBrowserSbConfig();
+      const next = {
+        url: (rawBody.url || current.url).replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, ''),
+        key: rawBody.key ? rawBody.key.trim() : current.key,
+        bucket: (rawBody.bucket || current.bucket || 'portfolio').trim(),
+        enabled: rawBody.enabled !== false
+      };
+      localStorage.setItem(SB_CFG_KEY, JSON.stringify(next));
+      await sbWritePortfolio({ settings: state.settings, albums: state.albums });
+      return { ok: true, ...next };
+    }
+
+    if (url === '/api/settings' && method === 'PUT') {
+      const data = { settings: state.settings, albums: state.albums };
+      data.settings = {
+        ...data.settings,
+        ...rawBody,
+        theme: { ...(data.settings.theme || {}), ...(rawBody.theme || {}) },
+        whatsapp: { ...(data.settings.whatsapp || {}), ...(rawBody.whatsapp || {}) }
+      };
+      await sbWritePortfolio(data);
+      return { ok: true, settings: data.settings };
+    }
+
+    if (url === '/api/albums' && method === 'POST') {
+      const data = { settings: state.settings, albums: [...state.albums] };
+      let baseSlug = slugify(rawBody.slug || rawBody.title || 'novo-album');
+      let slug = baseSlug;
+      let counter = 2;
+      while (data.albums.some((a) => a.slug === slug || a.id === slug)) {
+        slug = `${baseSlug}-${counter++}`;
+      }
+      const newAlbum = {
+        id: slug,
+        slug,
+        title: rawBody.title || 'Novo Álbum',
+        category: rawBody.category || 'Photography',
+        date: rawBody.date || new Date().toISOString().split('T')[0],
+        location: rawBody.location || '',
+        description: rawBody.description || '',
+        cover: { src: '', srcset: '', width: 3000, height: 4000, position: 'center' },
+        photos: []
+      };
+      data.albums.unshift(newAlbum);
+      await sbWritePortfolio(data);
+      return { ok: true, album: newAlbum };
+    }
+
+    if (url === '/api/albums/reorder' && method === 'PUT') {
+      const data = { settings: state.settings, albums: [...state.albums] };
+      await sbWritePortfolio(data);
+      return { ok: true, albums: data.albums };
+    }
+
+    const albumMatch = url.match(/^\/api\/albums\/([^/]+)$/);
+    if (albumMatch) {
+      const albumId = decodeURIComponent(albumMatch[1]);
+      const data = { settings: state.settings, albums: [...state.albums] };
+      const idx = data.albums.findIndex((a) => a.id === albumId || a.slug === albumId);
+      if (idx === -1) throw new Error('Álbum não encontrado');
+      if (method === 'PUT') {
+        data.albums[idx] = { ...data.albums[idx], ...rawBody };
+        await sbWritePortfolio(data);
+        return { ok: true, album: data.albums[idx] };
+      }
+      if (method === 'DELETE') {
+        data.albums.splice(idx, 1);
+        await sbWritePortfolio(data);
+        return { ok: true };
+      }
+    }
+
+    const photosMatch = url.match(/^\/api\/albums\/([^/]+)\/photos$/);
+    if (photosMatch && method === 'POST') {
+      const albumId = decodeURIComponent(photosMatch[1]);
+      const data = { settings: state.settings, albums: [...state.albums] };
+      const album = data.albums.find((a) => a.id === albumId || a.slug === albumId);
+      if (!album) throw new Error('Álbum não encontrado');
+      const newPhotos = Array.isArray(rawBody.photos) ? rawBody.photos : [rawBody];
+      newPhotos.forEach((p) => {
+        album.photos.push(p);
+        if (!album.cover || !album.cover.src) {
+          album.cover = { src: p.src, srcset: p.srcset, width: p.width, height: p.height, position: 'center' };
+        }
+      });
+      await sbWritePortfolio(data);
+      return { ok: true, album };
+    }
+
+    const photoItemMatch = url.match(/^\/api\/albums\/([^/]+)\/photos\/([^/]+)$/);
+    if (photoItemMatch) {
+      const albumId = decodeURIComponent(photoItemMatch[1]);
+      const photoId = decodeURIComponent(photoItemMatch[2]);
+      const data = { settings: state.settings, albums: [...state.albums] };
+      const album = data.albums.find((a) => a.id === albumId || a.slug === albumId);
+      if (!album) throw new Error('Álbum não encontrado');
+
+      if (method === 'DELETE') {
+        album.photos = album.photos.filter((p) => p.id !== photoId);
+        if (album.photos.length > 0 && (!album.cover || !album.cover.src)) {
+          const first = album.photos[0];
+          album.cover = { src: first.src, srcset: first.srcset, width: first.width, height: first.height, position: 'center' };
+        }
+        await sbWritePortfolio(data);
+        return { ok: true, album };
+      }
+
+      if (method === 'PUT') {
+        const photo = album.photos.find((p) => p.id === photoId);
+        if (!photo) throw new Error('Foto não encontrada');
+        if (rawBody.caption !== undefined) photo.caption = rawBody.caption;
+        if (rawBody.setAsCover) {
+          album.cover = { src: photo.src, srcset: photo.srcset, width: photo.width, height: photo.height, position: 'center' };
+        }
+        await sbWritePortfolio(data);
+        return { ok: true, album };
+      }
+    }
+
+    throw new Error('Operação não suportada');
   }
 
   function logout() {
@@ -241,11 +523,7 @@
         }
 
         // 1. Upload Master Photo (4K WebP / 6K WebP / Raw Original)
-        const origRes = await fetch(`/api/upload-file?albumId=${encodeURIComponent(album.id)}&photoId=${photoId}&variant=orig&ext=${encodeURIComponent(masterExt)}`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` },
-          body: masterBlob
-        }).then((r) => r.json());
+        const origRes = await uploadPhotoBlob(album.id, photoId, 'orig', masterExt, masterBlob);
 
         if (!origRes.ok) throw new Error(origRes.error || 'Falha no upload');
 
@@ -255,11 +533,7 @@
         if (masterW > 1300) {
           const v1200 = await createOptimizedImageBlob(img, 1200, 0.90, 'image/webp');
           if (v1200 && v1200.blob) {
-            const res1200 = await fetch(`/api/upload-file?albumId=${encodeURIComponent(album.id)}&photoId=${photoId}&variant=grid&ext=.webp`, {
-              method: 'POST',
-              headers: { 'Authorization': `Bearer ${token}` },
-              body: v1200.blob
-            }).then((r) => r.json());
+            const res1200 = await uploadPhotoBlob(album.id, photoId, 'grid', '.webp', v1200.blob);
             if (res1200.ok) srcsetParts.push(`${res1200.url} ${v1200.width}w`);
           }
         }
@@ -1076,20 +1350,41 @@
     showToast(`Álbum "${res.album.title}" criado! Agora arraste as fotos Ultra-HD.`);
   });
 
-  // Login Handler
+  // Login Handler (Works both on Local Node Server and Static Cloudflare Pages)
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const pwd = document.getElementById('login-password').value;
     const errEl = document.getElementById('login-error');
     errEl.style.display = 'none';
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pwd })
-      }).then((r) => r.json());
-      if (!res.ok) throw new Error(res.error || 'Senha inválida');
-      token = res.token;
+      let loggedIn = false;
+      try {
+        const apiRes = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pwd })
+        });
+        const ct = apiRes.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          const res = await apiRes.json();
+          if (!res.ok) throw new Error(res.error || 'Senha inválida');
+          hasNodeBackend = true;
+          token = res.token;
+          loggedIn = true;
+        }
+      } catch (innerErr) {
+        if (innerErr.message === 'Senha inválida' || innerErr.message === 'Senha incorreta') {
+          throw innerErr;
+        }
+      }
+
+      if (!loggedIn) {
+        // Static hosting mode (Cloudflare Pages)
+        if (pwd !== 'admin123') throw new Error('Senha incorreta');
+        hasNodeBackend = false;
+        token = 'static_admin_session';
+      }
+
       localStorage.setItem(TOKEN_KEY, token);
       loginScreen.style.display = 'none';
       workspace.classList.add('active');
@@ -1103,17 +1398,28 @@
   async function initAdmin() {
     if (!token) return;
     try {
-      const res = await fetch('/api/auth/verify', {
+      const apiRes = await fetch('/api/auth/verify', {
         headers: { 'Authorization': `Bearer ${token}` }
-      }).then((r) => r.json());
-      if (res.ok) {
-        loginScreen.style.display = 'none';
-        workspace.classList.add('active');
-        await loadPortfolio();
-      } else {
-        logout();
+      });
+      const ct = apiRes.headers.get('content-type') || '';
+      if (apiRes.ok && ct.includes('application/json')) {
+        const res = await apiRes.json();
+        if (res.ok) {
+          hasNodeBackend = true;
+          loginScreen.style.display = 'none';
+          workspace.classList.add('active');
+          await loadPortfolio();
+          return;
+        }
       }
-    } catch {
+    } catch (e) {}
+
+    if (token === 'static_admin_session' || token.length > 10) {
+      hasNodeBackend = false;
+      loginScreen.style.display = 'none';
+      workspace.classList.add('active');
+      await loadPortfolio();
+    } else {
       logout();
     }
   }

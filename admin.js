@@ -1,0 +1,1428 @@
+(function () {
+  const TOKEN_KEY = 'portfolio_admin_token';
+  const SB_CFG_KEY = 'portfolio_supabase_cfg';
+  const DEFAULT_SB_URL = 'https://vrnzypluiwgktqkjekrt.supabase.co';
+  const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZybnp5cGx1aXdna3Rxa2pla3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzE3NTUsImV4cCI6MjExMTY0Nzc1NX0.reWv-OHYb18zGWoBloZHX_2AgPq1Mpbpm_Kj_7DLqHY';
+  const DEFAULT_SQL_SCRIPT = `CREATE TABLE IF NOT EXISTS public.portfolio_store (
+  id TEXT PRIMARY KEY DEFAULT 'main',
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE public.portfolio_store ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Leitura publica do portfolio" ON public.portfolio_store;
+CREATE POLICY "Leitura publica do portfolio" ON public.portfolio_store FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Escrita do portfolio via painel admin" ON public.portfolio_store;
+CREATE POLICY "Escrita do portfolio via painel admin" ON public.portfolio_store FOR ALL USING (true) WITH CHECK (true);
+INSERT INTO storage.buckets (id, name, public) VALUES ('portfolio', 'portfolio', true) ON CONFLICT (id) DO UPDATE SET public = true;
+DROP POLICY IF EXISTS "Fotos publicas para visualizacao" ON storage.objects;
+CREATE POLICY "Fotos publicas para visualizacao" ON storage.objects FOR SELECT USING (bucket_id = 'portfolio');
+DROP POLICY IF EXISTS "Upload de fotos pelo painel admin" ON storage.objects;
+CREATE POLICY "Upload de fotos pelo painel admin" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'portfolio');
+DROP POLICY IF EXISTS "Atualizacao de fotos pelo painel admin" ON storage.objects;
+CREATE POLICY "Atualizacao de fotos pelo painel admin" ON storage.objects FOR UPDATE USING (bucket_id = 'portfolio');
+DROP POLICY IF EXISTS "Exclusao de fotos pelo painel admin" ON storage.objects;
+CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELETE USING (bucket_id = 'portfolio');`;
+
+  let token = localStorage.getItem(TOKEN_KEY) || '';
+  let hasNodeBackend = false;
+
+  function getBrowserSbConfig() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(SB_CFG_KEY)) || {}; } catch (e) {}
+    return {
+      url: (saved.url || DEFAULT_SB_URL).replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, ''),
+      key: saved.key || DEFAULT_SB_KEY,
+      bucket: saved.bucket || 'portfolio',
+      enabled: saved.enabled !== false
+    };
+  }
+
+  let state = {
+    settings: {},
+    albums: [],
+    selectedAlbumId: null,
+    mode: 'album', // 'album' | 'customize' | 'supabase'
+    uploadOptimizationMode: 'webp4k', // 'webp4k' | 'webp6k' | 'original'
+    supabaseConfig: { ...getBrowserSbConfig(), hasKey: true, keyMasked: 'eyJhbGciOiJI..._7DLqHY', sqlScript: DEFAULT_SQL_SCRIPT }
+  };
+
+  const loginScreen = document.getElementById('login-screen');
+  const workspace = document.getElementById('admin-workspace');
+  const albumListEl = document.getElementById('album-list');
+  const albumsCountEl = document.getElementById('albums-total-count');
+  const editorPanel = document.getElementById('editor-panel');
+  const toastEl = document.getElementById('admin-toast');
+
+  const tabAlbumsBtn = document.getElementById('btn-tab-albums');
+  const tabCustomizeBtn = document.getElementById('btn-tab-customize');
+  const tabSupabaseBtn = document.getElementById('btn-tab-supabase');
+
+  function esc(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    toastEl.textContent = `▪ ${msg}`;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4000);
+  }
+
+  function syncTopbarTabs() {
+    tabAlbumsBtn.classList.toggle('active-tab', state.mode === 'album');
+    tabCustomizeBtn.classList.toggle('active-tab', state.mode === 'customize');
+    tabSupabaseBtn.classList.toggle('active-tab', state.mode === 'supabase');
+  }
+
+  function slugify(text) {
+    return String(text || 'album')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'album';
+  }
+
+  async function sbReadPortfolio() {
+    const sb = getBrowserSbConfig();
+    if (sb.enabled && sb.url && sb.key) {
+      try {
+        const res = await fetch(`${sb.url}/rest/v1/portfolio_store?id=eq.main&select=data`, {
+          headers: { 'apikey': sb.key, 'Authorization': `Bearer ${sb.key}` }
+        });
+        if (res.ok) {
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows.length > 0 && rows[0].data && Array.isArray(rows[0].data.albums)) {
+            return rows[0].data;
+          }
+        }
+      } catch (e) {}
+    }
+    const staticRes = await fetch('/portfolio.json');
+    const seed = await staticRes.json();
+    try { await sbWritePortfolio(seed); } catch (e) {}
+    return seed;
+  }
+
+  async function sbWritePortfolio(data) {
+    const sb = getBrowserSbConfig();
+    if (!sb.enabled || !sb.url || !sb.key) return data;
+    const res = await fetch(`${sb.url}/rest/v1/portfolio_store`, {
+      method: 'POST',
+      headers: {
+        'apikey': sb.key,
+        'Authorization': `Bearer ${sb.key}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({ id: 'main', data, updated_at: new Date().toISOString() })
+    });
+    if (!res.ok) {
+      const errTxt = await res.text();
+      throw new Error(`Execute o script SQL no Supabase primeiro! (${res.status}: ${errTxt})`);
+    }
+    return data;
+  }
+
+  async function uploadPhotoBlob(albumId, photoId, variant, ext, blob) {
+    // Try Node backend first if running locally
+    if (hasNodeBackend) {
+      try {
+        const r = await fetch(`/api/upload-file?albumId=${encodeURIComponent(albumId)}&photoId=${photoId}&variant=${variant}&ext=${encodeURIComponent(ext)}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: blob
+        });
+        const ct = r.headers.get('content-type') || '';
+        if (r.ok && ct.includes('application/json')) return await r.json();
+      } catch (e) {}
+    }
+
+    // Direct upload to Supabase Storage from browser (Cloudflare Pages compatible)
+    const sb = getBrowserSbConfig();
+    const cleanAlbum = slugify(albumId);
+    const filename = variant === 'orig' ? `${photoId}${ext}` : `${photoId}_${variant}${ext}`;
+    const objectPath = `${cleanAlbum}/${filename}`;
+    const uploadUrl = `${sb.url}/storage/v1/object/${sb.bucket}/${objectPath}`;
+
+    const sbRes = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: {
+        'apikey': sb.key,
+        'Authorization': `Bearer ${sb.key}`,
+        'Content-Type': blob.type || 'image/webp',
+        'x-upsert': 'true',
+        'Cache-Control': 'max-age=31536000'
+      },
+      body: blob
+    });
+
+    if (!sbRes.ok) {
+      const errTxt = await sbRes.text();
+      throw new Error(`Supabase Storage (${sbRes.status}): Execute o SQL no Supabase para criar o bucket 'portfolio'. (${errTxt})`);
+    }
+
+    return {
+      ok: true,
+      storage: 'supabase',
+      url: `${sb.url}/storage/v1/object/public/${sb.bucket}/${objectPath}`,
+      size: blob.size,
+      photoId,
+      variant
+    };
+  }
+
+  async function apiFetch(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const rawBody = options.body;
+
+    // 1. Try local Node API if available
+    if (hasNodeBackend) {
+      try {
+        const headers = { ...(options.headers || {}), 'Authorization': `Bearer ${token}` };
+        let bodyToSend = rawBody;
+        if (rawBody && typeof rawBody === 'object' && !(rawBody instanceof Blob)) {
+          headers['Content-Type'] = 'application/json';
+          bodyToSend = JSON.stringify(rawBody);
+        }
+        const res = await fetch(url, { ...options, method, headers, body: bodyToSend });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          if (res.status === 401) { logout(); throw new Error('Sessão expirada'); }
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Erro na requisição');
+          return data;
+        }
+      } catch (e) {
+        if (e.message === 'Sessão expirada') throw e;
+      }
+    }
+
+    // 2. Direct Browser -> Supabase Cloud execution (for Cloudflare Pages / Static Deploy)
+    if (url === '/api/portfolio' && method === 'GET') {
+      return await sbReadPortfolio();
+    }
+
+    if (url === '/api/supabase/config' && method === 'GET') {
+      const sb = getBrowserSbConfig();
+      return {
+        ok: true,
+        url: sb.url,
+        keyMasked: sb.key ? `${sb.key.slice(0, 12)}...${sb.key.slice(-6)}` : '',
+        hasKey: Boolean(sb.key),
+        bucket: sb.bucket,
+        enabled: sb.enabled,
+        sqlScript: DEFAULT_SQL_SCRIPT
+      };
+    }
+
+    if (url === '/api/supabase/config' && method === 'POST') {
+      const current = getBrowserSbConfig();
+      const next = {
+        url: (rawBody.url || current.url).replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, ''),
+        key: rawBody.key ? rawBody.key.trim() : current.key,
+        bucket: (rawBody.bucket || current.bucket || 'portfolio').trim(),
+        enabled: rawBody.enabled !== false
+      };
+      localStorage.setItem(SB_CFG_KEY, JSON.stringify(next));
+      await sbWritePortfolio({ settings: state.settings, albums: state.albums });
+      return { ok: true, ...next };
+    }
+
+    if (url === '/api/settings' && method === 'PUT') {
+      const data = { settings: state.settings, albums: state.albums };
+      data.settings = {
+        ...data.settings,
+        ...rawBody,
+        theme: { ...(data.settings.theme || {}), ...(rawBody.theme || {}) },
+        whatsapp: { ...(data.settings.whatsapp || {}), ...(rawBody.whatsapp || {}) }
+      };
+      await sbWritePortfolio(data);
+      return { ok: true, settings: data.settings };
+    }
+
+    if (url === '/api/albums' && method === 'POST') {
+      const data = { settings: state.settings, albums: [...state.albums] };
+      let baseSlug = slugify(rawBody.slug || rawBody.title || 'novo-album');
+      let slug = baseSlug;
+      let counter = 2;
+      while (data.albums.some((a) => a.slug === slug || a.id === slug)) {
+        slug = `${baseSlug}-${counter++}`;
+      }
+      const newAlbum = {
+        id: slug,
+        slug,
+        title: rawBody.title || 'Novo Álbum',
+        category: rawBody.category || 'Photography',
+        date: rawBody.date || new Date().toISOString().split('T')[0],
+        location: rawBody.location || '',
+        description: rawBody.description || '',
+        cover: { src: '', srcset: '', width: 3000, height: 4000, position: 'center' },
+        photos: []
+      };
+      data.albums.unshift(newAlbum);
+      await sbWritePortfolio(data);
+      return { ok: true, album: newAlbum };
+    }
+
+    if (url === '/api/albums/reorder' && method === 'PUT') {
+      const data = { settings: state.settings, albums: [...state.albums] };
+      await sbWritePortfolio(data);
+      return { ok: true, albums: data.albums };
+    }
+
+    const albumMatch = url.match(/^\/api\/albums\/([^/]+)$/);
+    if (albumMatch) {
+      const albumId = decodeURIComponent(albumMatch[1]);
+      const data = { settings: state.settings, albums: [...state.albums] };
+      const idx = data.albums.findIndex((a) => a.id === albumId || a.slug === albumId);
+      if (idx === -1) throw new Error('Álbum não encontrado');
+      if (method === 'PUT') {
+        data.albums[idx] = { ...data.albums[idx], ...rawBody };
+        await sbWritePortfolio(data);
+        return { ok: true, album: data.albums[idx] };
+      }
+      if (method === 'DELETE') {
+        data.albums.splice(idx, 1);
+        await sbWritePortfolio(data);
+        return { ok: true };
+      }
+    }
+
+    const photosMatch = url.match(/^\/api\/albums\/([^/]+)\/photos$/);
+    if (photosMatch && method === 'POST') {
+      const albumId = decodeURIComponent(photosMatch[1]);
+      const data = { settings: state.settings, albums: [...state.albums] };
+      const album = data.albums.find((a) => a.id === albumId || a.slug === albumId);
+      if (!album) throw new Error('Álbum não encontrado');
+      const newPhotos = Array.isArray(rawBody.photos) ? rawBody.photos : [rawBody];
+      newPhotos.forEach((p) => {
+        album.photos.push(p);
+        if (!album.cover || !album.cover.src) {
+          album.cover = { src: p.src, srcset: p.srcset, width: p.width, height: p.height, position: 'center' };
+        }
+      });
+      await sbWritePortfolio(data);
+      return { ok: true, album };
+    }
+
+    const photoItemMatch = url.match(/^\/api\/albums\/([^/]+)\/photos\/([^/]+)$/);
+    if (photoItemMatch) {
+      const albumId = decodeURIComponent(photoItemMatch[1]);
+      const photoId = decodeURIComponent(photoItemMatch[2]);
+      const data = { settings: state.settings, albums: [...state.albums] };
+      const album = data.albums.find((a) => a.id === albumId || a.slug === albumId);
+      if (!album) throw new Error('Álbum não encontrado');
+
+      if (method === 'DELETE') {
+        album.photos = album.photos.filter((p) => p.id !== photoId);
+        if (album.photos.length > 0 && (!album.cover || !album.cover.src)) {
+          const first = album.photos[0];
+          album.cover = { src: first.src, srcset: first.srcset, width: first.width, height: first.height, position: 'center' };
+        }
+        await sbWritePortfolio(data);
+        return { ok: true, album };
+      }
+
+      if (method === 'PUT') {
+        const photo = album.photos.find((p) => p.id === photoId);
+        if (!photo) throw new Error('Foto não encontrada');
+        if (rawBody.caption !== undefined) photo.caption = rawBody.caption;
+        if (rawBody.setAsCover) {
+          album.cover = { src: photo.src, srcset: photo.srcset, width: photo.width, height: photo.height, position: 'center' };
+        }
+        await sbWritePortfolio(data);
+        return { ok: true, album };
+      }
+    }
+
+    throw new Error('Operação não suportada');
+  }
+
+  function logout() {
+    token = '';
+    localStorage.removeItem(TOKEN_KEY);
+    workspace.classList.remove('active');
+    loginScreen.style.display = 'flex';
+  }
+
+  async function loadPortfolio() {
+    const data = await apiFetch('/api/portfolio');
+    state.settings = data.settings || {};
+    state.albums = Array.isArray(data.albums) ? data.albums : [];
+    if (!state.selectedAlbumId && state.albums.length > 0) {
+      state.selectedAlbumId = state.albums[0].id;
+    }
+    try {
+      const sbCfg = await apiFetch('/api/supabase/config');
+      state.supabaseConfig = sbCfg;
+    } catch (e) {}
+    renderSidebar();
+    renderEditor();
+  }
+
+  // Render Left Sidebar of Albums
+  function renderSidebar() {
+    syncTopbarTabs();
+    albumsCountEl.textContent = state.albums.length;
+    albumListEl.innerHTML = state.albums.map((album, idx) => {
+      const coverSrc = (album.cover && album.cover.src) || (album.photos && album.photos[0] && album.photos[0].src) || '/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png';
+      const count = Array.isArray(album.photos) ? album.photos.length : 0;
+      const isSelected = state.mode === 'album' && state.selectedAlbumId === album.id;
+      return `
+        <div class="album-list-item ${isSelected ? 'selected' : ''}" data-select-album="${esc(album.id)}">
+          <img src="${esc(coverSrc)}" alt="" class="album-thumb">
+          <div class="album-item-info">
+            <div class="album-item-title">${esc(album.title)}</div>
+            <div class="album-item-meta">${esc(album.category || 'Photography')} · [${count} FOTOS]</div>
+          </div>
+          <div class="order-btns">
+            <button type="button" class="order-btn" data-move-up="${idx}" title="Mover para cima">&uarr;</button>
+            <button type="button" class="order-btn" data-move-down="${idx}" title="Mover para baixo">&darr;</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    albumListEl.querySelectorAll('[data-select-album]').forEach((item) => {
+      item.addEventListener('click', (e) => {
+        if (e.target.closest('.order-btn')) return;
+        state.mode = 'album';
+        state.selectedAlbumId = item.getAttribute('data-select-album');
+        renderSidebar();
+        renderEditor();
+      });
+    });
+
+    albumListEl.querySelectorAll('[data-move-up]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.getAttribute('data-move-up'));
+        if (idx <= 0) return;
+        const arr = [...state.albums];
+        [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+        state.albums = arr;
+        renderSidebar();
+        await apiFetch('/api/albums/reorder', { method: 'PUT', body: { orderedIds: arr.map((a) => a.id) } });
+        showToast('Ordem dos álbuns atualizada');
+      });
+    });
+
+    albumListEl.querySelectorAll('[data-move-down]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.getAttribute('data-move-down'));
+        if (idx >= state.albums.length - 1) return;
+        const arr = [...state.albums];
+        [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+        state.albums = arr;
+        renderSidebar();
+        await apiFetch('/api/albums/reorder', { method: 'PUT', body: { orderedIds: arr.map((a) => a.id) } });
+        showToast('Ordem dos álbuns atualizada');
+      });
+    });
+  }
+
+  // Smart Image Optimizer: Converts & scales to maxDimension in high-bitrate WebP (visually lossless)
+  function createOptimizedImageBlob(imgElement, maxDimension, quality = 0.93, mimeType = 'image/webp') {
+    return new Promise((resolve) => {
+      const origW = imgElement.naturalWidth;
+      const origH = imgElement.naturalHeight;
+      let targetW = origW;
+      let targetH = origH;
+
+      if (maxDimension && (origW > maxDimension || origH > maxDimension)) {
+        if (origW >= origH) {
+          targetW = maxDimension;
+          targetH = Math.round(origH * (maxDimension / origW));
+        } else {
+          targetH = maxDimension;
+          targetW = Math.round(origW * (maxDimension / origH));
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(imgElement, 0, 0, targetW, targetH);
+      canvas.toBlob((blob) => resolve({ blob, width: targetW, height: targetH }), mimeType, quality);
+    });
+  }
+
+  function loadImageFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = (err) => {
+        URL.revokeObjectURL(url);
+        reject(err);
+      };
+      img.src = url;
+    });
+  }
+
+  // Upload multiple files with smart 4K WebP optimization for Supabase Storage efficiency
+  async function handleFilesUpload(files, album) {
+    const fileList = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (!fileList.length) return;
+
+    const progressBox = document.getElementById('upload-progress-box');
+    const progressText = document.getElementById('upload-progress-text');
+    const progressFill = document.getElementById('upload-progress-fill');
+
+    progressBox.classList.add('active');
+    const uploadedPhotos = [];
+    const optMode = state.uploadOptimizationMode;
+
+    for (let i = 0; i < fileList.length; i++) {
+      const file = fileList[i];
+      const pct = Math.round((i / fileList.length) * 100);
+      progressFill.style.width = `${pct}%`;
+
+      try {
+        const img = await loadImageFromFile(file);
+        const photoId = `ph_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+        let masterBlob = file;
+        let masterW = img.naturalWidth || 3000;
+        let masterH = img.naturalHeight || 4000;
+        let masterExt = '.webp';
+
+        if (optMode === 'webp4k') {
+          progressText.textContent = `OTIMIZANDO 4K WEBP LOSSLESS (${i + 1}/${fileList.length}): ${file.name}...`;
+          const opt = await createOptimizedImageBlob(img, 4096, 0.93, 'image/webp');
+          masterBlob = opt.blob;
+          masterW = opt.width;
+          masterH = opt.height;
+          masterExt = '.webp';
+        } else if (optMode === 'webp6k') {
+          progressText.textContent = `OTIMIZANDO 6K WEBP MASTER (${i + 1}/${fileList.length}): ${file.name}...`;
+          const opt = await createOptimizedImageBlob(img, 6000, 0.95, 'image/webp');
+          masterBlob = opt.blob;
+          masterW = opt.width;
+          masterH = opt.height;
+          masterExt = '.webp';
+        } else {
+          progressText.textContent = `SUBINDO ARQUIVO 100% BRUTO (${i + 1}/${fileList.length}): ${file.name}...`;
+          const extMatch = file.name.match(/\.[a-zA-Z0-9]+$/);
+          masterExt = extMatch ? extMatch[0].toLowerCase() : '.jpg';
+        }
+
+        // 1. Upload Master Photo (4K WebP / 6K WebP / Raw Original)
+        const origRes = await uploadPhotoBlob(album.id, photoId, 'orig', masterExt, masterBlob);
+
+        if (!origRes.ok) throw new Error(origRes.error || 'Falha no upload');
+
+        const srcsetParts = [];
+
+        // 2. Generate responsive 1200px WebP variant for instant grid loading on Mobile & Desktop (~150KB)
+        if (masterW > 1300) {
+          const v1200 = await createOptimizedImageBlob(img, 1200, 0.90, 'image/webp');
+          if (v1200 && v1200.blob) {
+            const res1200 = await uploadPhotoBlob(album.id, photoId, 'grid', '.webp', v1200.blob);
+            if (res1200.ok) srcsetParts.push(`${res1200.url} ${v1200.width}w`);
+          }
+        }
+
+        srcsetParts.push(`${origRes.url} ${masterW}w`);
+
+        const sizeKB = Math.round((masterBlob.size || file.size) / 1024);
+        uploadedPhotos.push({
+          id: photoId,
+          src: origRes.url,
+          srcset: srcsetParts.join(', '),
+          width: masterW,
+          height: masterH,
+          caption: `${album.title} — ${masterW} × ${masterH}px (${sizeKB} KB)`,
+          fileSize: masterBlob.size || file.size,
+          storage: origRes.storage || 'local'
+        });
+      } catch (err) {
+        console.error('Upload error on file:', file.name, err);
+        showToast(`Erro ao subir ${file.name}: ${err.message}`);
+      }
+    }
+
+    progressFill.style.width = '100%';
+    progressText.textContent = 'SALVANDO FOTOS NO BANCO DE DADOS...';
+
+    if (uploadedPhotos.length > 0) {
+      const updated = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}/photos`, {
+        method: 'POST',
+        body: { photos: uploadedPhotos }
+      });
+      const idx = state.albums.findIndex((a) => a.id === album.id);
+      if (idx !== -1) state.albums[idx] = updated.album;
+      showToast(`${uploadedPhotos.length} foto(s) Ultra-HD adicionada(s) com sucesso!`);
+    }
+
+    setTimeout(() => {
+      progressBox.classList.remove('active');
+      renderSidebar();
+      renderEditor();
+    }, 400);
+  }
+
+  // Parse Hero Markup string for live preview inside Admin
+  function parseHeroMarkupPreview(markup) {
+    const tokenRegex = /(\{[^{}]+\}|\*[^*]+\*)/g;
+    const parts = String(markup || '').split(tokenRegex);
+    return parts.filter(Boolean).map((part) => {
+      if (part.startsWith('{') && part.endsWith('}')) {
+        return `<span class="font-utara"><strong>${esc(part.slice(1, -1))}</strong></span>`;
+      }
+      if (part.startsWith('*') && part.endsWith('*')) {
+        return `<span class="font-italic"><strong>${esc(part.slice(1, -1))}</strong></span>`;
+      }
+      return `<strong>${esc(part)}</strong>`;
+    }).join('');
+  }
+
+  // Main Router for Right Editor Panel
+  function renderEditor() {
+    syncTopbarTabs();
+    if (state.mode === 'customize') {
+      renderCustomizationEditor();
+      return;
+    }
+    if (state.mode === 'supabase') {
+      renderSupabaseEditor();
+      return;
+    }
+    renderAlbumEditor();
+  }
+
+  // 1. ALBUM & PHOTO UPLOAD EDITOR
+  function renderAlbumEditor() {
+    const album = state.albums.find((a) => a.id === state.selectedAlbumId);
+    if (!album) {
+      editorPanel.innerHTML = `
+        <div class="editor-body">
+          <p class="mono-title">NENHUM ÁLBUM SELECIONADO</p>
+          <p>Clique em <strong>[+] NOVO ÁLBUM</strong> na barra lateral para criar seu primeiro álbum.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const photos = Array.isArray(album.photos) ? album.photos : [];
+    const coverSrc = (album.cover && album.cover.src) || '';
+    const sbActive = state.supabaseConfig && state.supabaseConfig.enabled;
+
+    editorPanel.innerHTML = `
+      <div class="panel-header">
+        <h2>EDITANDO ÁLBUM: ${esc(album.title)}</h2>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span class="mono-title" style="color:${sbActive ? '#16a34a' : '#767676'}">
+            ${sbActive ? '● STORAGE: SUPABASE CLOUD ATIVO' : '● STORAGE: DISCO LOCAL'}
+          </span>
+          <a href="/works/${esc(album.slug)}" target="_blank" class="btn btn-sm">↗ VER PÁGINA DO ÁLBUM</a>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-album">EXCLUIR ÁLBUM</button>
+        </div>
+      </div>
+
+      <div class="editor-body">
+        <form id="album-meta-form" style="display:flex;flex-direction:column;gap:16px">
+          <span class="mono-title">▪ 1. INFORMAÇÕES DO ÁLBUM (CAPA & DETALHES)</span>
+          <div class="form-grid">
+            <div class="field">
+              <label>TÍTULO DO ÁLBUM / ARTISTA / SHOW</label>
+              <input type="text" name="title" value="${esc(album.title)}" required>
+            </div>
+            <div class="field">
+              <label>CATEGORIA (EX: Photography, Design, Tour)</label>
+              <input type="text" name="category" value="${esc(album.category || 'Photography')}" required>
+            </div>
+            <div class="field">
+              <label>DATA DO PROJETO</label>
+              <input type="date" name="date" value="${esc(album.date || '')}">
+            </div>
+            <div class="field">
+              <label>LOCAL / SUBTÍTULO</label>
+              <input type="text" name="location" value="${esc(album.location || '')}" placeholder="Ex: São Paulo, Brazil / Live Tour">
+            </div>
+          </div>
+          <div class="field">
+            <label>DESCRIÇÃO DO ÁLBUM (EXIBIDA NO TOPO DA PÁGINA DO ÁLBUM)</label>
+            <textarea name="description" placeholder="Descreva a atmosfera, equipamento ou contexto desse ensaio/show...">${esc(album.description || '')}</textarea>
+          </div>
+          <div style="display:flex;justify-content:flex-end">
+            <button type="submit" class="btn btn-primary">SALVAR INFORMAÇÕES DO ÁLBUM</button>
+          </div>
+        </form>
+
+        <hr style="border:0;border-top:2px solid #000;width:100%;margin:4px 0">
+
+        <!-- Smart Optimization Mode + Dropzone -->
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+            <span class="mono-title">▪ 2. SUBIR FOTOS EM QUALIDADE MÁXIMA (OTIMIZAÇÃO INTELIGENTE SUPABASE)</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <label style="font-family:'Geist Mono',monospace;font-size:11px;font-weight:700">MODO DE QUALIDADE:</label>
+              <select id="opt-mode-select" style="border:1.5px solid #000;padding:6px 10px;font-family:'Geist Mono',monospace;font-size:11px;background:#fff">
+                <option value="webp4k" ${state.uploadOptimizationMode === 'webp4k' ? 'selected' : ''}>★ 4K ULTRA-HD WEBP 93% (Recomendado: ~700KB/foto — Cabem +1.200 fotos em 1GB)</option>
+                <option value="webp6k" ${state.uploadOptimizationMode === 'webp6k' ? 'selected' : ''}>6K MASTER WEBP 95% (Zoom Extremo: ~1.4MB/foto — Cabem ~700 fotos em 1GB)</option>
+                <option value="original" ${state.uploadOptimizationMode === 'original' ? 'selected' : ''}>ARQUIVO 100% BRUTO ORIGINAL (Sem compressão — Ocupa 10MB a 25MB/foto)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="upload-dropzone" id="dropzone">
+            <input type="file" id="file-input" multiple accept="image/jpeg,image/png,image/webp,image/avif" style="display:none">
+            <strong>[+] ARRASTE FOTOS AQUI OU CLIQUE PARA SELECIONAR</strong>
+            <p>
+              No modo <strong>★ 4K ULTRA-HD WEBP 93%</strong>, cada foto mantém 100% da nitidez, granulação e cores em 4K (até 4096px) mas reduz o tamanho de ~18MB para ~700KB, permitindo armazenar mais de 1.200 fotos sem lotar o Supabase e carregando instantaneamente no celular e no computador!
+            </p>
+          </label>
+
+          <div class="upload-progress-box" id="upload-progress-box">
+            <span class="mono-title" id="upload-progress-text">PROCESSANDO FOTOS...</span>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" id="upload-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <span class="mono-title">▪ 3. FOTOS DO ÁLBUM [${photos.length}] (CLIQUE EM "DEFINIR CAPA" PARA ESCOLHER A CAPA DA HOME)</span>
+          <div class="admin-photos-grid">
+            ${photos.map((photo, index) => {
+              const isCover = coverSrc === photo.src;
+              const num = String(index + 1).padStart(2, '0');
+              return `
+                <div class="admin-photo-card ${isCover ? 'is-cover' : ''}">
+                  ${isCover ? '<span class="cover-badge">★ CAPA DO ÁLBUM</span>' : ''}
+                  <div class="admin-photo-preview">
+                    <img src="${esc(photo.src)}" alt="">
+                    <span class="res-badge">${photo.width || 3000} × ${photo.height || 4000} PX</span>
+                  </div>
+                  <div class="admin-photo-controls">
+                    <input type="text" value="${esc(photo.caption || '')}" data-caption-id="${esc(photo.id)}" placeholder="Legenda da foto [${num}]">
+                    <div class="admin-photo-actions">
+                      <button type="button" class="btn btn-sm" data-set-cover="${esc(photo.id)}" style="flex:1">
+                        ${isCover ? '★ CAPA ATUAL' : 'DEFINIR CAPA'}
+                      </button>
+                      <button type="button" class="btn btn-danger btn-sm" data-del-photo="${esc(photo.id)}" title="Remover foto">✕</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('opt-mode-select').addEventListener('change', (e) => {
+      state.uploadOptimizationMode = e.target.value;
+    });
+
+    const metaForm = document.getElementById('album-meta-form');
+    metaForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(metaForm);
+      const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}`, {
+        method: 'PUT',
+        body: {
+          title: fd.get('title'),
+          category: fd.get('category'),
+          date: fd.get('date'),
+          location: fd.get('location'),
+          description: fd.get('description')
+        }
+      });
+      const idx = state.albums.findIndex((a) => a.id === album.id);
+      if (idx !== -1) state.albums[idx] = res.album;
+      renderSidebar();
+      renderEditor();
+      showToast('Informações do álbum salvas!');
+    });
+
+    document.getElementById('btn-delete-album').addEventListener('click', async () => {
+      if (!confirm(`Tem certeza que deseja excluir o álbum "${album.title}"?`)) return;
+      await apiFetch(`/api/albums/${encodeURIComponent(album.id)}`, { method: 'DELETE' });
+      state.albums = state.albums.filter((a) => a.id !== album.id);
+      state.selectedAlbumId = state.albums[0] ? state.albums[0].id : null;
+      renderSidebar();
+      renderEditor();
+      showToast('Álbum excluído');
+    });
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length) handleFilesUpload(e.target.files, album);
+    });
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length) handleFilesUpload(e.dataTransfer.files, album);
+    });
+
+    editorPanel.querySelectorAll('[data-caption-id]').forEach((inp) => {
+      inp.addEventListener('change', async () => {
+        const photoId = inp.getAttribute('data-caption-id');
+        const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}/photos/${encodeURIComponent(photoId)}`, {
+          method: 'PUT',
+          body: { caption: inp.value }
+        });
+        const idx = state.albums.findIndex((a) => a.id === album.id);
+        if (idx !== -1) state.albums[idx] = res.album;
+        showToast('Legenda atualizada');
+      });
+    });
+
+    editorPanel.querySelectorAll('[data-set-cover]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const photoId = btn.getAttribute('data-set-cover');
+        const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}/photos/${encodeURIComponent(photoId)}`, {
+          method: 'PUT',
+          body: { setAsCover: true }
+        });
+        const idx = state.albums.findIndex((a) => a.id === album.id);
+        if (idx !== -1) state.albums[idx] = res.album;
+        renderSidebar();
+        renderEditor();
+        showToast('Capa do álbum atualizada!');
+      });
+    });
+
+    editorPanel.querySelectorAll('[data-del-photo]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const photoId = btn.getAttribute('data-del-photo');
+        const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}/photos/${encodeURIComponent(photoId)}`, {
+          method: 'DELETE'
+        });
+        const idx = state.albums.findIndex((a) => a.id === album.id);
+        if (idx !== -1) state.albums[idx] = res.album;
+        renderSidebar();
+        renderEditor();
+        showToast('Foto removida do álbum');
+      });
+    });
+  }
+
+  // 2. COMPLETE SITE CUSTOMIZATION EDITOR (Colors, Hero Statement + Toggle, WhatsApp, Identity & Bio)
+  function renderCustomizationEditor() {
+    const s = state.settings || {};
+    const t = s.theme || {};
+    const wa = s.whatsapp || {};
+
+    const defaultMarkup = "{I’M} {MILLENA}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.";
+    const currentMarkup = s.heroMarkup || defaultMarkup;
+
+    editorPanel.innerHTML = `
+      <div class="panel-header">
+        <h2>🎨 PERSONALIZAÇÃO COMPLETA DO SITE</h2>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-save-all-top">SALVAR TODAS AS ALTERAÇÕES</button>
+      </div>
+
+      <div class="editor-body">
+        <form id="full-customize-form" style="display:flex;flex-direction:column;gap:24px">
+
+          <!-- SECTION A: CORES BASE E CORES DE DESTAQUE -->
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ 1. CORES BASE, CORES DE DESTAQUE & BORDAS</h3>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="btn btn-sm" id="preset-light">PRESET BRANCO ORIGINAL</button>
+                <button type="button" class="btn btn-sm" id="preset-dark">PRESET DARK MODE</button>
+                <button type="button" class="btn btn-sm" id="preset-editorial">PRESET EDITORIAL OFF-WHITE</button>
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="field">
+                <label>COR DE FUNDO DO SITE (BASE)</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="cp-bgColor" value="${esc(t.bgColor || '#ffffff')}">
+                  <input type="text" name="bgColor" id="tx-bgColor" value="${esc(t.bgColor || '#ffffff')}">
+                </div>
+              </div>
+
+              <div class="field">
+                <label>COR DE FUNDO DOS CARDS / ÁLBUNS</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="cp-cardBgColor" value="${esc(t.cardBgColor || '#ffffff')}">
+                  <input type="text" name="cardBgColor" id="tx-cardBgColor" value="${esc(t.cardBgColor || '#ffffff')}">
+                </div>
+              </div>
+
+              <div class="field">
+                <label>COR PRINCIPAL DO TEXTO</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="cp-textColor" value="${esc(t.textColor || '#000000')}">
+                  <input type="text" name="textColor" id="tx-textColor" value="${esc(t.textColor || '#000000')}">
+                </div>
+              </div>
+
+              <div class="field">
+                <label>COR DE DESTAQUE (BOTÕES / LINKS ATIVOS)</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="cp-accentColor" value="${esc(t.accentColor || '#000000')}">
+                  <input type="text" name="accentColor" id="tx-accentColor" value="${esc(t.accentColor || '#000000')}">
+                </div>
+              </div>
+
+              <div class="field">
+                <label>COR DESTAQUE DAS PALAVRAS DO TOPO (HERO)</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="cp-heroHighlightColor" value="${esc(t.heroHighlightColor || '#000000')}">
+                  <input type="text" name="heroHighlightColor" id="tx-heroHighlightColor" value="${esc(t.heroHighlightColor || '#000000')}">
+                </div>
+              </div>
+
+              <div class="field">
+                <label>COR DAS BORDAS DA GRADE</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="cp-borderColor" value="${esc(t.borderColor || '#000000')}">
+                  <input type="text" name="borderColor" id="tx-borderColor" value="${esc(t.borderColor || '#000000')}">
+                </div>
+              </div>
+
+              <div class="field">
+                <label>COR DOS TEXTOS SECUNDÁRIOS / CATEGORIAS</label>
+                <div class="color-picker-wrap">
+                  <input type="color" id="cp-mutedColor" value="${esc(t.mutedColor || '#868686')}">
+                  <input type="text" name="mutedColor" id="tx-mutedColor" value="${esc(t.mutedColor || '#868686')}">
+                </div>
+              </div>
+
+              <div class="field">
+                <label>ESPESSURA DAS BORDAS (PX)</label>
+                <select name="borderWidth">
+                  <option value="0" ${Number(t.borderWidth) === 0 ? 'selected' : ''}>0px (Sem bordas)</option>
+                  <option value="1" ${Number(t.borderWidth) === 1 ? 'selected' : ''}>1px (Fina)</option>
+                  <option value="2" ${(t.borderWidth === undefined || Number(t.borderWidth) === 2) ? 'selected' : ''}>2px (Original da Referência)</option>
+                  <option value="3" ${Number(t.borderWidth) === 3 ? 'selected' : ''}>3px (Brutalista Forte)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION B: SESSÃO DO TOPO (HERO STATEMENT + BOTÃO LIGA/DESLIGA) -->
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ 2. SESSÃO DE FRASES DO TOPO (HERO) + BOTÃO LIGA / DESLIGA</h3>
+            </div>
+
+            <div class="switch-box">
+              <div class="switch-label">
+                <strong>EXIBIR SESSÃO DE FRASES NO TOPO DA HOME (LIGA / DESLIGA)</strong>
+                <span>Quando desligado, a página inicial começa diretamente na grade de álbuns.</span>
+              </div>
+              <input type="checkbox" class="toggle-input" name="heroEnabled" id="hero-enabled-toggle" ${s.heroEnabled !== false ? 'checked' : ''}>
+            </div>
+
+            <div class="field">
+              <label>FRASE PERSONALIZADA DO TOPO (USE {PALAVRA} PARA FONTE DISPLAY UTARA E *PALAVRA* PARA ITÁLICO FINO)</label>
+              <textarea name="heroMarkup" id="hero-markup-input" rows="4" style="font-family:'Geist Mono',monospace;font-size:13px">${esc(currentMarkup)}</textarea>
+              <span style="font-family:'Geist Mono',monospace;font-size:11px;color:var(--gray)">
+                Dica: Coloque entre chaves <code>{TEXTO}</code> as palavras que quer destacar na fonte artística <strong>Utara Variable</strong> (e na cor de destaque do topo), e entre asteriscos <code>*TEXTO*</code> o que quiser em <em>Itálico Fino</em>.
+              </span>
+            </div>
+
+            <div class="field">
+              <label>ALINHAMENTO DO TEXTO DO TOPO</label>
+              <select name="heroAlignment" id="hero-align-select">
+                <option value="justify" ${(s.heroAlignment || 'justify') === 'justify' ? 'selected' : ''}>Justificado (Bloco Retangular Igual à Referência)</option>
+                <option value="left" ${s.heroAlignment === 'left' ? 'selected' : ''}>Alinhado à Esquerda</option>
+                <option value="center" ${s.heroAlignment === 'center' ? 'selected' : ''}>Centralizado</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>PRÉ-VISUALIZAÇÃO AO VIVO DA FRASE DO TOPO:</label>
+              <div class="hero-live-preview" id="hero-live-preview">${parseHeroMarkupPreview(currentMarkup)}</div>
+            </div>
+          </div>
+
+          <!-- SECTION C: BOTÃO DIRETO PARA O WHATSAPP + MENSAGEM PRÉ-DEFINIDA -->
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ 3. BOTÃO DIRETO PARA O WHATSAPP (NÚMERO & MENSAGEM PRÉ-DEFINIDA)</h3>
+            </div>
+
+            <div class="switch-box">
+              <div class="switch-label">
+                <strong>ATIVAR INTEGRAÇÃO COM WHATSAPP NO SITE</strong>
+                <span>Adiciona botão de contato direto que abre o WhatsApp com sua mensagem pronta.</span>
+              </div>
+              <input type="checkbox" class="toggle-input" name="waEnabled" ${wa.enabled !== false ? 'checked' : ''}>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label>NÚMERO DO WHATSAPP (COM DDI + DDD, APENAS NÚMEROS)</label>
+                <input type="text" name="waNumber" value="${esc(wa.number || '5511999999999')}" placeholder="Ex: 5511999999999">
+              </div>
+              <div class="field">
+                <label>TEXTO DO BOTÃO</label>
+                <input type="text" name="waButtonText" value="${esc(wa.buttonText || 'WHATSAPP')}" placeholder="Ex: WHATSAPP / ORÇAMENTO">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>MENSAGEM PRÉ-DEFINIDA (QUE JÁ VEM ESCRITA QUANDO O CLIENTE CLICA)</label>
+              <textarea name="waMessage" rows="2">${esc(wa.message || 'Olá! Vi seu portfólio e gostaria de conversar sobre um projeto/ensaio.')}</textarea>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="switch-box">
+                <div class="switch-label">
+                  <strong>BOTÃO FLUTUANTE</strong>
+                  <span>No canto inferior direito</span>
+                </div>
+                <input type="checkbox" class="toggle-input" name="waShowFloating" ${wa.showFloating !== false ? 'checked' : ''}>
+              </div>
+
+              <div class="switch-box">
+                <div class="switch-label">
+                  <strong>LINK NO MENU TOPO</strong>
+                  <span>Ao lado de About / Contact</span>
+                </div>
+                <input type="checkbox" class="toggle-input" name="waShowInNav" ${wa.showInNav !== false ? 'checked' : ''}>
+              </div>
+
+              <div class="switch-box">
+                <div class="switch-label">
+                  <strong>ESTILO DO BOTÃO FLUTUANTE</strong>
+                  <span>Cor do botão</span>
+                </div>
+                <select name="waFloatingStyle" style="width:auto;border:1.5px solid #000;padding:6px">
+                  <option value="brutalist" ${(wa.floatingStyle || 'brutalist') === 'brutalist' ? 'selected' : ''}>Editorial (Cor Destaque)</option>
+                  <option value="green" ${wa.floatingStyle === 'green' ? 'selected' : ''}>Verde WhatsApp (#25D366)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION D: IDENTIDADE, LOGO, BIO E REDES SOCIAIS -->
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ 4. IDENTIDADE DO ARTISTA, BIOGRAFIA (ABOUT) & REDES SOCIAIS</h3>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label>NOME DO ARTISTA (LOGO TOPO DESKTOP)</label>
+                <input type="text" name="artistName" value="${esc(s.artistName || 'MILLENA KRÁS')}" required>
+              </div>
+              <div class="field">
+                <label>MONOGRAMA (CÍRCULO CENTRAL NO MOBILE)</label>
+                <input type="text" name="artistMonogram" maxlength="2" value="${esc(s.artistMonogram || 'M')}" required>
+              </div>
+              <div class="field">
+                <label>SUBTÍTULO / PROFISSÃO</label>
+                <input type="text" name="jobTitle" value="${esc(s.jobTitle || 'Photographer | Visual Artist')}">
+              </div>
+              <div class="field">
+                <label>TÍTULO DA ABA DO NAVEGADOR (SEO)</label>
+                <input type="text" name="pageTitle" value="${esc(s.pageTitle || 'Millena Krás | Portfolio')}">
+              </div>
+              <div class="field">
+                <label>E-MAIL DE CONTATO</label>
+                <input type="email" name="email" value="${esc(s.email || 'hello@millenakras.com')}">
+              </div>
+              <div class="field">
+                <label>INSTAGRAM (@HANDLE)</label>
+                <input type="text" name="instagram" value="${esc(s.instagram || '@millenakras')}">
+              </div>
+              <div class="field">
+                <label>LINK COMPLETO DO INSTAGRAM</label>
+                <input type="text" name="instagramUrl" value="${esc(s.instagramUrl || 'https://www.instagram.com/millenakras/')}">
+              </div>
+              <div class="field">
+                <label>LOCALIZAÇÃO / BASE (EXIBIDA EM CONTATO)</label>
+                <input type="text" name="aboutLocation" value="${esc(s.aboutLocation || 'Brazil / Worldwide')}">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>TÍTULO DA PÁGINA ABOUT</label>
+              <input type="text" name="aboutTitle" value="${esc(s.aboutTitle || '')}">
+            </div>
+
+            <div class="field">
+              <label>TEXTO BIOGRÁFICO (PÁGINA ABOUT)</label>
+              <textarea name="aboutText" rows="5">${esc(s.aboutText || '')}</textarea>
+            </div>
+
+            <div class="field">
+              <label>ESPECIALIDADES (SEPARADAS POR VÍRGULA)</label>
+              <input type="text" name="aboutSpecialties" value="${esc((s.aboutSpecialties || []).join(', '))}">
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end">
+            <button type="submit" class="btn btn-primary" style="padding:16px 28px;font-size:14px">
+              SALVAR TODA A PERSONALIZAÇÃO DO SITE &rarr;
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    // Sync color pickers <-> text inputs
+    ['bgColor', 'cardBgColor', 'textColor', 'accentColor', 'heroHighlightColor', 'borderColor', 'mutedColor'].forEach((key) => {
+      const cp = document.getElementById(`cp-${key}`);
+      const tx = document.getElementById(`tx-${key}`);
+      if (cp && tx) {
+        cp.addEventListener('input', () => { tx.value = cp.value; updateHeroLivePreviewColors(); });
+        tx.addEventListener('input', () => { if (/^#[0-9a-fA-F]{6}$/.test(tx.value)) cp.value = tx.value; updateHeroLivePreviewColors(); });
+      }
+    });
+
+    function setThemePreset(preset) {
+      Object.entries(preset).forEach(([k, val]) => {
+        const cp = document.getElementById(`cp-${k}`);
+        const tx = document.getElementById(`tx-${k}`);
+        if (cp) cp.value = val;
+        if (tx) tx.value = val;
+      });
+      updateHeroLivePreviewColors();
+    }
+
+    document.getElementById('preset-light').addEventListener('click', () => {
+      setThemePreset({
+        bgColor: '#ffffff',
+        cardBgColor: '#ffffff',
+        textColor: '#000000',
+        accentColor: '#000000',
+        heroHighlightColor: '#000000',
+        borderColor: '#000000',
+        mutedColor: '#868686'
+      });
+    });
+
+    document.getElementById('preset-dark').addEventListener('click', () => {
+      setThemePreset({
+        bgColor: '#0a0a0a',
+        cardBgColor: '#121212',
+        textColor: '#f5f5f5',
+        accentColor: '#ffffff',
+        heroHighlightColor: '#e11d48',
+        borderColor: '#2e2e2e',
+        mutedColor: '#9ca3af'
+      });
+    });
+
+    document.getElementById('preset-editorial').addEventListener('click', () => {
+      setThemePreset({
+        bgColor: '#f6f4f0',
+        cardBgColor: '#fcfbf9',
+        textColor: '#141413',
+        accentColor: '#141413',
+        heroHighlightColor: '#b91c1c',
+        borderColor: '#141413',
+        mutedColor: '#6b6a65'
+      });
+    });
+
+    // Live Hero Preview
+    const markupInput = document.getElementById('hero-markup-input');
+    const previewBox = document.getElementById('hero-live-preview');
+    const alignSelect = document.getElementById('hero-align-select');
+
+    function updateHeroLivePreviewColors() {
+      const bg = document.getElementById('tx-bgColor').value || '#ffffff';
+      const fg = document.getElementById('tx-textColor').value || '#000000';
+      const hl = document.getElementById('tx-heroHighlightColor').value || '#000000';
+      const bd = document.getElementById('tx-borderColor').value || '#000000';
+      previewBox.style.backgroundColor = bg;
+      previewBox.style.color = fg;
+      previewBox.style.borderColor = bd;
+      previewBox.style.textAlign = alignSelect.value;
+      previewBox.querySelectorAll('.font-utara, .font-italic').forEach((el) => {
+        el.style.color = hl;
+      });
+    }
+
+    markupInput.addEventListener('input', () => {
+      previewBox.innerHTML = parseHeroMarkupPreview(markupInput.value);
+      updateHeroLivePreviewColors();
+    });
+    alignSelect.addEventListener('change', updateHeroLivePreviewColors);
+    updateHeroLivePreviewColors();
+
+    // Form Submit Handler
+    const form = document.getElementById('full-customize-form');
+    async function saveAllSettings(e) {
+      if (e) e.preventDefault();
+      const fd = new FormData(form);
+      const specialtiesRaw = String(fd.get('aboutSpecialties') || '');
+      const specialties = specialtiesRaw.split(',').map((x) => x.trim()).filter(Boolean);
+
+      const payload = {
+        artistName: fd.get('artistName'),
+        artistMonogram: fd.get('artistMonogram'),
+        jobTitle: fd.get('jobTitle'),
+        pageTitle: fd.get('pageTitle'),
+        email: fd.get('email'),
+        instagram: fd.get('instagram'),
+        instagramUrl: fd.get('instagramUrl'),
+        aboutLocation: fd.get('aboutLocation'),
+        aboutTitle: fd.get('aboutTitle'),
+        aboutText: fd.get('aboutText'),
+        aboutSpecialties: specialties,
+        heroEnabled: form.querySelector('[name="heroEnabled"]').checked,
+        heroMarkup: fd.get('heroMarkup'),
+        heroAlignment: fd.get('heroAlignment'),
+        theme: {
+          bgColor: fd.get('bgColor'),
+          cardBgColor: fd.get('cardBgColor'),
+          textColor: fd.get('textColor'),
+          accentColor: fd.get('accentColor'),
+          heroHighlightColor: fd.get('heroHighlightColor'),
+          borderColor: fd.get('borderColor'),
+          mutedColor: fd.get('mutedColor'),
+          borderWidth: Number(fd.get('borderWidth'))
+        },
+        whatsapp: {
+          enabled: form.querySelector('[name="waEnabled"]').checked,
+          number: String(fd.get('waNumber') || '').replace(/\D+/g, ''),
+          buttonText: fd.get('waButtonText') || 'WHATSAPP',
+          message: fd.get('waMessage') || '',
+          showFloating: form.querySelector('[name="waShowFloating"]').checked,
+          showInNav: form.querySelector('[name="waShowInNav"]').checked,
+          showInFooter: true,
+          floatingStyle: fd.get('waFloatingStyle') || 'brutalist'
+        }
+      };
+
+      const res = await apiFetch('/api/settings', { method: 'PUT', body: payload });
+      state.settings = res.settings;
+      showToast('Personalização completa salva! Abra o site para ver.');
+    }
+
+    form.addEventListener('submit', saveAllSettings);
+    document.getElementById('btn-save-all-top').addEventListener('click', saveAllSettings);
+  }
+
+  // 3. SUPABASE CLOUD INTEGRATION EDITOR & STEP-BY-STEP GUIDE
+  function renderSupabaseEditor() {
+    const sb = state.supabaseConfig || {};
+    editorPanel.innerHTML = `
+      <div class="panel-header">
+        <h2>⚡ INTEGRAÇÃO SUPABASE (BANCO DE DADOS + STORAGE DE FOTOS 4K)</h2>
+        <span class="mono-title" style="color:${sb.enabled ? '#16a34a' : '#767676'}">
+          ${sb.enabled ? '● CONECTADO AO SUPABASE' : '● USANDO DISCO LOCAL'}
+        </span>
+      </div>
+
+      <div class="editor-body">
+        <div class="settings-section-card">
+          <div class="settings-section-header">
+            <h3>▪ PASSO 1: EXECUTAR O SCRIPT SQL NO SEU PAINEL SUPABASE</h3>
+            <button type="button" class="btn btn-sm" id="btn-copy-sql">📋 COPIAR SCRIPT SQL</button>
+          </div>
+          <p style="margin:0;line-height:1.5;color:#333">
+            1. Crie uma conta/projeto grátis em <a href="https://supabase.com" target="_blank" style="text-decoration:underline;font-weight:600">supabase.com</a>.<br>
+            2. No menu lateral esquerdo do Supabase, clique em <strong>SQL Editor</strong> &rarr; <strong>New Query</strong>.<br>
+            3. Copie o código SQL abaixo, cole lá e clique em <strong>RUN</strong>. Ele criará automaticamente a tabela <code>portfolio_store</code> e o bucket público de fotos <code>portfolio</code>!
+          </p>
+          <textarea id="sql-script-box" readonly rows="8" style="font-family:'Geist Mono',monospace;font-size:11px;background:#f8f8f8;border:1.5px solid #000;padding:12px">${esc(sb.sqlScript || '-- Veja o arquivo supabase_setup.sql na raiz do projeto')}</textarea>
+        </div>
+
+        <div class="settings-section-card">
+          <div class="settings-section-header">
+            <h3>▪ PASSO 2: CONECTAR URL E CHAVE DO PROJETO SUPABASE</h3>
+          </div>
+          <p style="margin:0;line-height:1.5;color:#333">
+            No painel do Supabase, vá em <strong>Project Settings (ícone de engrenagem)</strong> &rarr; <strong>API</strong> e copie a <strong>Project URL</strong> e a chave <strong>service_role (ou anon public)</strong>:
+          </p>
+          <form id="supabase-config-form" style="display:flex;flex-direction:column;gap:16px">
+            <div class="switch-box">
+              <div class="switch-label">
+                <strong>ATIVAR ARMAZENAMENTO E BANCO NO SUPABASE</strong>
+                <span>Quando ativado, todos os álbuns e fotos novos sobem direto para a nuvem do Supabase.</span>
+              </div>
+              <input type="checkbox" class="toggle-input" name="enabled" ${sb.enabled ? 'checked' : ''}>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label>SUPABASE PROJECT URL</label>
+                <input type="text" name="url" value="${esc(sb.url || '')}" placeholder="https://seu-projeto.supabase.co">
+              </div>
+              <div class="field">
+                <label>NOME DO BUCKET DE FOTOS</label>
+                <input type="text" name="bucket" value="${esc(sb.bucket || 'portfolio')}" placeholder="portfolio">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>SUPABASE API KEY (ANON PUBLIC OU SERVICE_ROLE SECRET) ${sb.hasKey ? `— ATUAL: ${esc(sb.keyMasked)}` : ''}</label>
+              <input type="password" name="key" value="" placeholder="${sb.hasKey ? 'Deixe em branco para manter a chave salva ou cole uma nova chave' : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'}">
+            </div>
+
+            <div style="display:flex;justify-content:flex-end">
+              <button type="submit" class="btn btn-primary">CONECTAR & SINCRONIZAR PORTFÓLIO COM SUPABASE &rarr;</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-copy-sql').addEventListener('click', () => {
+      const box = document.getElementById('sql-script-box');
+      navigator.clipboard.writeText(box.value);
+      showToast('Script SQL copiado para a área de transferência!');
+    });
+
+    const form = document.getElementById('supabase-config-form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      try {
+        await apiFetch('/api/supabase/config', {
+          method: 'POST',
+          body: {
+            url: fd.get('url'),
+            key: fd.get('key'),
+            bucket: fd.get('bucket') || 'portfolio',
+            enabled: form.querySelector('[name="enabled"]').checked
+          }
+        });
+        state.supabaseConfig = await apiFetch('/api/supabase/config');
+        renderSupabaseEditor();
+        showToast('Supabase conectado e dados sincronizados com sucesso!');
+      } catch (err) {
+        showToast(`Erro ao conectar Supabase: ${err.message}`);
+      }
+    });
+  }
+
+  // Topbar Tab Buttons
+  tabAlbumsBtn.addEventListener('click', () => {
+    state.mode = 'album';
+    renderSidebar();
+    renderEditor();
+  });
+
+  tabCustomizeBtn.addEventListener('click', () => {
+    state.mode = 'customize';
+    renderSidebar();
+    renderEditor();
+  });
+
+  tabSupabaseBtn.addEventListener('click', () => {
+    state.mode = 'supabase';
+    renderSidebar();
+    renderEditor();
+  });
+
+  document.getElementById('btn-new-album').addEventListener('click', async () => {
+    const title = prompt('Digite o nome do novo álbum (ex: Bring Me The Horizon | Live 2026):');
+    if (!title || !title.trim()) return;
+    const category = prompt('Categoria do álbum (ex: Photography, Design, Concert):', 'Photography') || 'Photography';
+
+    const res = await apiFetch('/api/albums', {
+      method: 'POST',
+      body: {
+        title: title.trim(),
+        category: category.trim(),
+        date: new Date().toISOString().split('T')[0],
+        photos: []
+      }
+    });
+    state.albums.unshift(res.album);
+    state.mode = 'album';
+    state.selectedAlbumId = res.album.id;
+    renderSidebar();
+    renderEditor();
+    showToast(`Álbum "${res.album.title}" criado! Agora arraste as fotos Ultra-HD.`);
+  });
+
+  // Login Handler (Works both on Local Node Server and Static Cloudflare Pages)
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pwd = document.getElementById('login-password').value;
+    const errEl = document.getElementById('login-error');
+    errEl.style.display = 'none';
+    try {
+      let loggedIn = false;
+      try {
+        const apiRes = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pwd })
+        });
+        const ct = apiRes.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          const res = await apiRes.json();
+          if (!res.ok) throw new Error(res.error || 'Senha inválida');
+          hasNodeBackend = true;
+          token = res.token;
+          loggedIn = true;
+        }
+      } catch (innerErr) {
+        if (innerErr.message === 'Senha inválida' || innerErr.message === 'Senha incorreta') {
+          throw innerErr;
+        }
+      }
+
+      if (!loggedIn) {
+        // Static hosting mode (Cloudflare Pages)
+        if (pwd !== 'admin123') throw new Error('Senha incorreta');
+        hasNodeBackend = false;
+        token = 'static_admin_session';
+      }
+
+      localStorage.setItem(TOKEN_KEY, token);
+      loginScreen.style.display = 'none';
+      workspace.classList.add('active');
+      await loadPortfolio();
+    } catch (err) {
+      errEl.textContent = `▪ ${err.message}`;
+      errEl.style.display = 'block';
+    }
+  });
+
+  async function initAdmin() {
+    if (!token) return;
+    try {
+      const apiRes = await fetch('/api/auth/verify', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const ct = apiRes.headers.get('content-type') || '';
+      if (apiRes.ok && ct.includes('application/json')) {
+        const res = await apiRes.json();
+        if (res.ok) {
+          hasNodeBackend = true;
+          loginScreen.style.display = 'none';
+          workspace.classList.add('active');
+          await loadPortfolio();
+          return;
+        }
+      }
+    } catch (e) {}
+
+    if (token === 'static_admin_session' || token.length > 10) {
+      hasNodeBackend = false;
+      loginScreen.style.display = 'none';
+      workspace.classList.add('active');
+      await loadPortfolio();
+    } else {
+      logout();
+    }
+  }
+
+  initAdmin();
+})();

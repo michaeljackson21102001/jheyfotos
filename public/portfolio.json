@@ -1,0 +1,566 @@
+{
+  "albums": [
+    {
+      "id": "future-palace-2",
+      "date": "2026-10-28",
+      "slug": "future-palace-2",
+      "cover": {
+        "src": "/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg",
+        "width": 3000,
+        "height": 4000,
+        "srcset": "/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg_1.jpg 768w, /pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg_2.jpg 1536w, /pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg 3000w",
+        "position": "center"
+      },
+      "title": "Future Palace",
+      "photos": [
+        {
+          "id": "fp2-1",
+          "src": "/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg",
+          "width": 3000,
+          "height": 4000,
+          "srcset": "/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg_1.jpg 768w, /pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg_2.jpg 1536w, /pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg 3000w",
+          "caption": "Future Palace — Frame 01 (3000 × 4000px)"
+        },
+        {
+          "id": "fp2-2",
+          "src": "/pics/laGMxGrsCAigcul44eSPQD60BM.jpg",
+          "width": 3000,
+          "height": 4000,
+          "srcset": "/pics/laGMxGrsCAigcul44eSPQD60BM_1.jpg 768w, /pics/laGMxGrsCAigcul44eSPQD60BM_2.jpg 1536w, /pics/laGMxGrsCAigcul44eSPQD60BM.jpg 3000w",
+          "caption": "Future Palace — Frame 02 (3000 × 4000px)"
+        },
+        {
+          "id": "fp2-3",
+          "src": "/pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA.jpg",
+          "width": 2176,
+          "height": 2901,
+          "srcset": "/pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA_2.jpg 768w, /pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA_1.jpg 1536w, /pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA.jpg 2176w",
+          "caption": "Future Palace — Frame 03 (2176 × 2901px)"
+        },
+        {
+          "id": "fp2-4",
+          "src": "/pics/1jVOrYzhothIrUfExLaxnrZnijA.jpg",
+          "width": 1287,
+          "height": 1716,
+          "srcset": "/pics/1jVOrYzhothIrUfExLaxnrZnijA_1.jpg 768w, /pics/1jVOrYzhothIrUfExLaxnrZnijA.jpg 1287w",
+          "caption": "Future Palace — Frame 04 (1287 × 1716px)"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Concert Series",
+      "description": "Live concert photography capturing Future Palace on stage — dramatic lighting, raw vocal emotion, and atmospheric energy."
+    },
+    {
+      "id": "future-palace",
+      "date": "2026-10-28",
+      "slug": "future-palace",
+      "cover": {
+        "src": "/pics/1jVOrYzhothIrUfExLaxnrZnijA.jpg",
+        "width": 1287,
+        "height": 1716,
+        "srcset": "/pics/1jVOrYzhothIrUfExLaxnrZnijA_1.jpg 768w, /pics/1jVOrYzhothIrUfExLaxnrZnijA.jpg 1287w",
+        "position": "center"
+      },
+      "title": "Future Palace",
+      "photos": [
+        {
+          "id": "fp1-1",
+          "src": "/pics/1jVOrYzhothIrUfExLaxnrZnijA.jpg",
+          "width": 1287,
+          "height": 1716,
+          "srcset": "/pics/1jVOrYzhothIrUfExLaxnrZnijA_1.jpg 768w, /pics/1jVOrYzhothIrUfExLaxnrZnijA.jpg 1287w",
+          "caption": "Future Palace — Portrait in Red & Shadow"
+        },
+        {
+          "id": "fp1-2",
+          "src": "/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg",
+          "width": 3000,
+          "height": 4000,
+          "srcset": "/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg_1.jpg 768w, /pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg_2.jpg 1536w, /pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg 3000w",
+          "caption": "Future Palace — Stage Atmosphere"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Performance",
+      "description": "Stage presence and intense contrast during Future Palace's live set."
+    },
+    {
+      "id": "future-palace-3",
+      "date": "2026-10-28",
+      "slug": "future-palace-3",
+      "cover": {
+        "src": "/pics/laGMxGrsCAigcul44eSPQD60BM.jpg",
+        "width": 3000,
+        "height": 4000,
+        "srcset": "/pics/laGMxGrsCAigcul44eSPQD60BM_1.jpg 768w, /pics/laGMxGrsCAigcul44eSPQD60BM_2.jpg 1536w, /pics/laGMxGrsCAigcul44eSPQD60BM.jpg 3000w",
+        "position": "center"
+      },
+      "title": "Future Palace",
+      "photos": [
+        {
+          "id": "fp3-1",
+          "src": "/pics/laGMxGrsCAigcul44eSPQD60BM.jpg",
+          "width": 3000,
+          "height": 4000,
+          "srcset": "/pics/laGMxGrsCAigcul44eSPQD60BM_1.jpg 768w, /pics/laGMxGrsCAigcul44eSPQD60BM_2.jpg 1536w, /pics/laGMxGrsCAigcul44eSPQD60BM.jpg 3000w",
+          "caption": "Future Palace — Live Set III"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Set III",
+      "description": "High-contrast monochrome and stage lights from Future Palace live."
+    },
+    {
+      "id": "as-everything-unfolds",
+      "date": "2026-10-28",
+      "slug": "as-everything-unfolds",
+      "cover": {
+        "src": "/pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc.jpg",
+        "width": 2799,
+        "height": 3733,
+        "srcset": "/pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc_1.jpg 767w, /pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc_2.jpg 1535w, /pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc.jpg 2799w",
+        "position": "center"
+      },
+      "title": "As Everything Unfolds",
+      "photos": [
+        {
+          "id": "aeu-1",
+          "src": "/pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc.jpg",
+          "width": 2799,
+          "height": 3733,
+          "srcset": "/pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc_1.jpg 767w, /pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc_2.jpg 1535w, /pics/FJMc7WcVEZEBWeEQ4irc3jXNFoc.jpg 2799w",
+          "caption": "As Everything Unfolds — Frame 01 (2799 × 3733px)"
+        },
+        {
+          "id": "aeu-2",
+          "src": "/pics/4xp2706Y8AMIANUnq8INAZPbCw.jpg",
+          "width": 1472,
+          "height": 1963,
+          "srcset": "/pics/4xp2706Y8AMIANUnq8INAZPbCw_1.jpg 767w, /pics/4xp2706Y8AMIANUnq8INAZPbCw.jpg 1472w",
+          "caption": "As Everything Unfolds — Frame 02 (1472 × 1963px)"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Tour",
+      "description": "Capturing the visceral energy and movement of As Everything Unfolds."
+    },
+    {
+      "id": "faouzia",
+      "date": "2026-10-04",
+      "slug": "faouzia",
+      "cover": {
+        "src": "/pics/j2L28H404nKi8vi7MCZzvVe0Vfw.jpg",
+        "width": 3068,
+        "height": 3835,
+        "srcset": "/pics/j2L28H404nKi8vi7MCZzvVe0Vfw_1.jpg 819w, /pics/j2L28H404nKi8vi7MCZzvVe0Vfw_2.jpg 1638w, /pics/j2L28H404nKi8vi7MCZzvVe0Vfw.jpg 3068w",
+        "position": "48% 32.2%"
+      },
+      "title": "Faouzia",
+      "photos": [
+        {
+          "id": "fao-1",
+          "src": "/pics/j2L28H404nKi8vi7MCZzvVe0Vfw.jpg",
+          "width": 3068,
+          "height": 3835,
+          "srcset": "/pics/j2L28H404nKi8vi7MCZzvVe0Vfw_1.jpg 819w, /pics/j2L28H404nKi8vi7MCZzvVe0Vfw_2.jpg 1638w, /pics/j2L28H404nKi8vi7MCZzvVe0Vfw.jpg 3068w",
+          "caption": "Faouzia — Live (3068 × 3835px)"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Concert",
+      "description": "Spotlight and emotional resonance during Faouzia's live performance."
+    },
+    {
+      "id": "luna-kills",
+      "date": "2026-10-28",
+      "slug": "luna-kills",
+      "cover": {
+        "src": "/pics/1uuziTSW846mXHrVfEX7E5j1sLs.jpg",
+        "width": 3052,
+        "height": 4070,
+        "srcset": "/pics/1uuziTSW846mXHrVfEX7E5j1sLs_1.jpg 767w, /pics/1uuziTSW846mXHrVfEX7E5j1sLs_2.jpg 1535w, /pics/1uuziTSW846mXHrVfEX7E5j1sLs.jpg 3052w",
+        "position": "center"
+      },
+      "title": "Luna Kills",
+      "photos": [
+        {
+          "id": "lk-1",
+          "src": "/pics/1uuziTSW846mXHrVfEX7E5j1sLs.jpg",
+          "width": 3052,
+          "height": 4070,
+          "srcset": "/pics/1uuziTSW846mXHrVfEX7E5j1sLs_1.jpg 767w, /pics/1uuziTSW846mXHrVfEX7E5j1sLs_2.jpg 1535w, /pics/1uuziTSW846mXHrVfEX7E5j1sLs.jpg 3052w",
+          "caption": "Luna Kills — Frame 01 (3052 × 4070px)"
+        },
+        {
+          "id": "lk-2",
+          "src": "/pics/TbBuRhz29Lg2scYB4Af4IXs.jpg",
+          "width": 2160,
+          "height": 2880,
+          "srcset": "/pics/TbBuRhz29Lg2scYB4Af4IXs_1.jpg 768w, /pics/TbBuRhz29Lg2scYB4Af4IXs_2.jpg 1536w, /pics/TbBuRhz29Lg2scYB4Af4IXs.jpg 2160w",
+          "caption": "Luna Kills — Frame 02 (2160 × 2880px)"
+        },
+        {
+          "id": "lk-3",
+          "src": "/pics/fbAuS61Tz2nTOOq7mbcuQWacw.jpg",
+          "width": 3199,
+          "height": 4264,
+          "srcset": "/pics/fbAuS61Tz2nTOOq7mbcuQWacw_1.jpg 768w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw_2.jpg 1536w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw_3.jpg 3072w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw.jpg 3199w",
+          "caption": "Luna Kills — Frame 03 (3199 × 4264px)"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Show",
+      "description": "Raw rock energy and atmospheric stage presence with Luna Kills."
+    },
+    {
+      "id": "luna-kills-copy-copy",
+      "date": "2026-10-28",
+      "slug": "luna-kills-copy-copy",
+      "cover": {
+        "src": "/pics/TbBuRhz29Lg2scYB4Af4IXs.jpg",
+        "width": 2160,
+        "height": 2880,
+        "srcset": "/pics/TbBuRhz29Lg2scYB4Af4IXs_1.jpg 768w, /pics/TbBuRhz29Lg2scYB4Af4IXs_2.jpg 1536w, /pics/TbBuRhz29Lg2scYB4Af4IXs.jpg 2160w",
+        "position": "center"
+      },
+      "title": "Luna Kills",
+      "photos": [
+        {
+          "id": "lkcc-1",
+          "src": "/pics/TbBuRhz29Lg2scYB4Af4IXs.jpg",
+          "width": 2160,
+          "height": 2880,
+          "srcset": "/pics/TbBuRhz29Lg2scYB4Af4IXs_1.jpg 768w, /pics/TbBuRhz29Lg2scYB4Af4IXs_2.jpg 1536w, /pics/TbBuRhz29Lg2scYB4Af4IXs.jpg 2160w",
+          "caption": "Luna Kills — Live Session II"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Session II",
+      "description": "Luna Kills live performance series — part II."
+    },
+    {
+      "id": "luna-kills-copy",
+      "date": "2026-10-28",
+      "slug": "luna-kills-copy",
+      "cover": {
+        "src": "/pics/fbAuS61Tz2nTOOq7mbcuQWacw.jpg",
+        "width": 3199,
+        "height": 4264,
+        "srcset": "/pics/fbAuS61Tz2nTOOq7mbcuQWacw_1.jpg 768w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw_2.jpg 1536w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw_3.jpg 3072w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw.jpg 3199w",
+        "position": "center"
+      },
+      "title": "Luna Kills",
+      "photos": [
+        {
+          "id": "lkc-1",
+          "src": "/pics/fbAuS61Tz2nTOOq7mbcuQWacw.jpg",
+          "width": 3199,
+          "height": 4264,
+          "srcset": "/pics/fbAuS61Tz2nTOOq7mbcuQWacw_1.jpg 768w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw_2.jpg 1536w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw_3.jpg 3072w, /pics/fbAuS61Tz2nTOOq7mbcuQWacw.jpg 3199w",
+          "caption": "Luna Kills — Live Session III"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Session III",
+      "description": "Luna Kills live performance series — part III."
+    },
+    {
+      "id": "future-palace-2-copy",
+      "date": "2026-10-28",
+      "slug": "future-palace-2-copy",
+      "cover": {
+        "src": "/pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA.jpg",
+        "width": 2176,
+        "height": 2901,
+        "srcset": "/pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA_2.jpg 768w, /pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA_1.jpg 1536w, /pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA.jpg 2176w",
+        "position": "center"
+      },
+      "title": "Future Palace",
+      "photos": [
+        {
+          "id": "fp2c-1",
+          "src": "/pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA.jpg",
+          "width": 2176,
+          "height": 2901,
+          "srcset": "/pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA_2.jpg 768w, /pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA_1.jpg 1536w, /pics/fWMKyy43KpTtgCmrVqX6Bsi1nvA.jpg 2176w",
+          "caption": "Future Palace — Encore Set"
+        }
+      ],
+      "category": "Photography",
+      "location": "Encore Set",
+      "description": "Future Palace live performance — Encore visual study."
+    },
+    {
+      "id": "as-everything-unfolds-2",
+      "date": "2026-10-28",
+      "slug": "as-everything-unfolds-2",
+      "cover": {
+        "src": "/pics/4xp2706Y8AMIANUnq8INAZPbCw.jpg",
+        "width": 1472,
+        "height": 1963,
+        "srcset": "/pics/4xp2706Y8AMIANUnq8INAZPbCw_1.jpg 767w, /pics/4xp2706Y8AMIANUnq8INAZPbCw.jpg 1472w",
+        "position": "center"
+      },
+      "title": "As Everything Unfolds",
+      "photos": [
+        {
+          "id": "aeu2-1",
+          "src": "/pics/4xp2706Y8AMIANUnq8INAZPbCw.jpg",
+          "width": 1472,
+          "height": 1963,
+          "srcset": "/pics/4xp2706Y8AMIANUnq8INAZPbCw_1.jpg 767w, /pics/4xp2706Y8AMIANUnq8INAZPbCw.jpg 1472w",
+          "caption": "As Everything Unfolds — Live Set II"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Set II",
+      "description": "Second chapter of As Everything Unfolds live photography."
+    },
+    {
+      "id": "lights",
+      "date": "2026-10-04",
+      "slug": "lights",
+      "cover": {
+        "src": "/pics/627FyvNWDOiAzfh09fbm6PJFu6U.jpg",
+        "width": 6371,
+        "height": 5067,
+        "srcset": "/pics/627FyvNWDOiAzfh09fbm6PJFu6U_1.jpg 512w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U_2.jpg 1024w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U_3.jpg 2048w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U_4.jpg 4096w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U.jpg 6371w",
+        "position": "center"
+      },
+      "title": "LIGHTS ",
+      "photos": [
+        {
+          "id": "lights-1",
+          "src": "/pics/627FyvNWDOiAzfh09fbm6PJFu6U.jpg",
+          "width": 6371,
+          "height": 5067,
+          "srcset": "/pics/627FyvNWDOiAzfh09fbm6PJFu6U_1.jpg 512w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U_2.jpg 1024w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U_3.jpg 2048w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U_4.jpg 4096w, /pics/627FyvNWDOiAzfh09fbm6PJFu6U.jpg 6371w",
+          "caption": "LIGHTS — Ultra HD 6K Master (6371 × 5067px)"
+        }
+      ],
+      "category": "Photography",
+      "location": "Arena Tour",
+      "description": "Ultra high-resolution 6K capture (6371 × 5067px) of LIGHTS on stage."
+    },
+    {
+      "id": "pvris",
+      "date": "2026-10-04",
+      "slug": "pvris",
+      "cover": {
+        "src": "/pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM.jpg",
+        "width": 2413,
+        "height": 3017,
+        "srcset": "/pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM_1.jpg 818w, /pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM_2.jpg 1637w, /pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM.jpg 2413w",
+        "position": "center"
+      },
+      "title": "PVRIS",
+      "photos": [
+        {
+          "id": "pvris-1",
+          "src": "/pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM.jpg",
+          "width": 2413,
+          "height": 3017,
+          "srcset": "/pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM_1.jpg 818w, /pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM_2.jpg 1637w, /pics/pSK8dg6VO9LRpJQKnXD5qbmkRmM.jpg 2413w",
+          "caption": "PVRIS — Live Performance (2413 × 3017px)"
+        }
+      ],
+      "category": "Photography",
+      "location": "Live Tour",
+      "description": "Atmospheric monochrome and stage lighting during PVRIS live show."
+    },
+    {
+      "id": "menores-atos-poster",
+      "date": "2025-05-30",
+      "slug": "menores-atos-poster",
+      "cover": {
+        "src": "/pics/fJy5RShkB4fQs0VBTGLhtySNCkU.jpg",
+        "width": 1080,
+        "height": 1080,
+        "srcset": "/pics/fJy5RShkB4fQs0VBTGLhtySNCkU_1.jpg 512w, /pics/fJy5RShkB4fQs0VBTGLhtySNCkU_2.jpg 1024w, /pics/fJy5RShkB4fQs0VBTGLhtySNCkU.jpg 1080w",
+        "position": "center"
+      },
+      "title": "Menores Atos | Animalia 10 years ",
+      "photos": [
+        {
+          "id": "ma-1",
+          "src": "/pics/fJy5RShkB4fQs0VBTGLhtySNCkU.jpg",
+          "width": 1080,
+          "height": 1080,
+          "srcset": "/pics/fJy5RShkB4fQs0VBTGLhtySNCkU_1.jpg 512w, /pics/fJy5RShkB4fQs0VBTGLhtySNCkU_2.jpg 1024w, /pics/fJy5RShkB4fQs0VBTGLhtySNCkU.jpg 1080w",
+          "caption": "Menores Atos | Animalia 10 Years — Official Visual"
+        }
+      ],
+      "category": "Design",
+      "location": "Commemorative Tour Poster",
+      "description": "Visual design and commemorative poster artwork celebrating 10 years of Animalia by Menores Atos."
+    },
+    {
+      "id": "soundgarden-poster",
+      "date": "2025-05-04",
+      "slug": "soundgarden-poster",
+      "cover": {
+        "src": "/pics/upuD5QKkCp5W6nua5m9EvSA5ikM.png",
+        "width": 1080,
+        "height": 1080,
+        "srcset": "/pics/upuD5QKkCp5W6nua5m9EvSA5ikM_1.png 512w, /pics/upuD5QKkCp5W6nua5m9EvSA5ikM_2.png 1024w, /pics/upuD5QKkCp5W6nua5m9EvSA5ikM.png 1080w",
+        "position": "center"
+      },
+      "title": "Soundgarden | Fan Poster",
+      "photos": [
+        {
+          "id": "sg-1",
+          "src": "/pics/upuD5QKkCp5W6nua5m9EvSA5ikM.png",
+          "width": 1080,
+          "height": 1080,
+          "srcset": "/pics/upuD5QKkCp5W6nua5m9EvSA5ikM_1.png 512w, /pics/upuD5QKkCp5W6nua5m9EvSA5ikM_2.png 1024w, /pics/upuD5QKkCp5W6nua5m9EvSA5ikM.png 1080w",
+          "caption": "Soundgarden — Fan Poster Artwork"
+        }
+      ],
+      "category": "Design",
+      "location": "Poster Design",
+      "description": "Tribute graphic poster design inspired by Soundgarden's raw sonic texture."
+    },
+    {
+      "id": "alice-in-chains-poster",
+      "date": "2025-06-23",
+      "slug": "alice-in-chains-poster",
+      "cover": {
+        "src": "/pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A.jpg",
+        "width": 1080,
+        "height": 1080,
+        "srcset": "/pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A_1.jpg 512w, /pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A_2.jpg 1024w, /pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A.jpg 1080w",
+        "position": "center"
+      },
+      "title": "Alice in Chains | Fan Poster",
+      "photos": [
+        {
+          "id": "aic-1",
+          "src": "/pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A.jpg",
+          "width": 1080,
+          "height": 1080,
+          "srcset": "/pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A_1.jpg 512w, /pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A_2.jpg 1024w, /pics/v9ds2Ji4grYVNz0bEyyVT9Ug54A.jpg 1080w",
+          "caption": "Alice in Chains — Fan Poster Artwork"
+        }
+      ],
+      "category": "Design",
+      "location": "Poster Design",
+      "description": "Visual tribute poster created for Alice in Chains."
+    }
+  ],
+  "settings": {
+    "email": "hello@millenakras.com",
+    "theme": {
+      "bgColor": "#ffffff",
+      "textColor": "#000000",
+      "mutedColor": "#868686",
+      "accentColor": "#000000",
+      "borderColor": "#000000",
+      "borderWidth": 2,
+      "cardBgColor": "#ffffff",
+      "heroHighlightColor": "#000000"
+    },
+    "jobTitle": "Photographer | Visual Artist",
+    "whatsapp": {
+      "number": "5511999999999",
+      "enabled": true,
+      "message": "Olá! Vi seu portfólio e gostaria de conversar sobre um projeto/ensaio.",
+      "showInNav": true,
+      "buttonText": "WHATSAPP",
+      "showFloating": true,
+      "showInFooter": true,
+      "floatingStyle": "brutalist"
+    },
+    "aboutText": "Visual artist and concert photographer focused on translating high-energy stage performances, intimate tour moments, and sonic aesthetics into striking visual narratives.\n\nEvery album in this portfolio is preserved in ultra-high resolution, allowing you to experience the grain, lighting, and raw emotion of each frame in full detail across desktop and mobile.",
+    "instagram": "@millenakras",
+    "pageTitle": "Millena Krás | Portfolio",
+    "aboutTitle": "CAPTURING THE RAW ATMOSPHERE OF LIVE SHOWS & VISUAL CULTURE.",
+    "artistName": "MILLENA KRÁS",
+    "heroMarkup": "{I’M} {MILLENA}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.",
+    "heroEnabled": true,
+    "heroSegments": [
+      {
+        "font": "utara",
+        "text": "I’M"
+      },
+      {
+        "font": "inter",
+        "text": " "
+      },
+      {
+        "font": "utara",
+        "text": "MILLENA"
+      },
+      {
+        "font": "inter",
+        "text": ", A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO "
+      },
+      {
+        "font": "utara",
+        "text": "MUSIC"
+      },
+      {
+        "font": "inter",
+        "text": ", "
+      },
+      {
+        "font": "utara",
+        "text": "MOVEMENT"
+      },
+      {
+        "font": "inter",
+        "text": " AND THE "
+      },
+      {
+        "font": "utara",
+        "text": "ENERGY"
+      },
+      {
+        "font": "inter",
+        "text": " OF LIVE MOMENTS. I "
+      },
+      {
+        "font": "italic",
+        "text": "LOVE"
+      },
+      {
+        "font": "inter",
+        "text": " EXPLORE THE ATMOSPHERE, "
+      },
+      {
+        "font": "utara",
+        "text": "EMOTION"
+      },
+      {
+        "font": "inter",
+        "text": " AND "
+      },
+      {
+        "font": "utara",
+        "text": "RAW"
+      },
+      {
+        "font": "inter",
+        "text": " ENERGY THAT SURROUND "
+      },
+      {
+        "font": "utara",
+        "text": "LIVE MUSIC"
+      },
+      {
+        "font": "inter",
+        "text": "."
+      }
+    ],
+    "instagramUrl": "https://www.instagram.com/millenakras/",
+    "aboutLocation": "Brazil / Worldwide",
+    "heroAlignment": "justify",
+    "artistMonogram": "M",
+    "metaDescription": "Sharing my photography and visuals works.",
+    "aboutSpecialties": [
+      "Concert Photography",
+      "Tour Documentation",
+      "Editorial & Portraits",
+      "Poster & Visual Design"
+    ]
+  }
+}

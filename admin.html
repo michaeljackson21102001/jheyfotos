@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Admin — Portfólio Ultra-HD & Personalização</title>
+  <link href="/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png" rel="icon">
+  <link rel="stylesheet" href="/fonts.css">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #000000;
+      --gray: #767676;
+      --light: #f4f4f4;
+      --border: #000000;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Geist", "Inter", sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .admin-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      min-height: 68px;
+      background: #ffffff;
+      border-bottom: 2px solid #000;
+      padding: 10px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .admin-brand {
+      display: flex;
+      flex-direction: column;
+    }
+    .admin-brand strong {
+      font-family: "Geist", sans-serif;
+      font-size: 15px;
+      text-transform: uppercase;
+    }
+    .admin-brand span {
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      color: var(--gray);
+      text-transform: uppercase;
+    }
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn {
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: -0.02em;
+      padding: 10px 14px;
+      border: 1.5px solid #000;
+      background: #fff;
+      color: #000;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover, .btn.active-tab {
+      background: #000;
+      color: #fff;
+    }
+    .btn-primary {
+      background: #000;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #222;
+    }
+    .btn-danger {
+      border-color: #dc2626;
+      color: #dc2626;
+    }
+    .btn-danger:hover {
+      background: #dc2626;
+      color: #fff;
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    /* Login Modal */
+    .login-screen {
+      max-width: 440px;
+      margin: 100px auto;
+      border: 2px solid #000;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .mono-title {
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--gray);
+      font-weight: 700;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #000;
+      font-weight: 600;
+    }
+    .field input[type="text"],
+    .field input[type="password"],
+    .field input[type="email"],
+    .field input[type="date"],
+    .field input[type="number"],
+    .field textarea,
+    .field select {
+      width: 100%;
+      border: 1.5px solid #000;
+      padding: 10px 12px;
+      font-family: "Geist", sans-serif;
+      font-size: 14px;
+      background: #fff;
+      color: #000;
+      outline: none;
+    }
+    .field textarea {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    /* Color picker row */
+    .color-picker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1.5px solid #000;
+      padding: 6px 10px;
+      background: #fff;
+    }
+    .color-picker-wrap input[type="color"] {
+      width: 32px;
+      height: 32px;
+      border: 1px solid #000;
+      padding: 0;
+      background: none;
+      cursor: pointer;
+    }
+    .color-picker-wrap input[type="text"] {
+      border: none !important;
+      padding: 4px !important;
+      font-family: "Geist Mono", monospace !important;
+      font-size: 13px !important;
+      text-transform: uppercase;
+    }
+
+    /* Toggle Switch */
+    .switch-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border: 1.5px solid #000;
+      background: #fafafa;
+    }
+    .switch-label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .switch-label strong {
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .switch-label span {
+      font-size: 12px;
+      color: var(--gray);
+    }
+    .toggle-input {
+      width: 46px;
+      height: 24px;
+      accent-color: #000;
+      cursor: pointer;
+    }
+
+    /* Hero Preview Box */
+    .hero-live-preview {
+      border: 2px solid #000;
+      padding: 24px;
+      background: #fff;
+      font-family: "Inter Display", sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.15em;
+      text-align: justify;
+    }
+    .hero-live-preview .font-utara {
+      font-family: "Utara Variable", sans-serif;
+      font-weight: 700;
+    }
+    .hero-live-preview .font-italic {
+      font-family: "Inter Display", sans-serif;
+      font-style: italic;
+      font-weight: 300;
+    }
+
+    /* Section Card inside Editor */
+    .settings-section-card {
+      border: 2px solid #000;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: #fff;
+    }
+    .settings-section-header {
+      border-bottom: 1.5px solid #000;
+      padding-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .settings-section-header h3 {
+      margin: 0;
+      font-family: "Geist Mono", monospace;
+      font-size: 14px;
+      text-transform: uppercase;
+    }
+
+    /* Main Workspace Layout */
+    .admin-workspace {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+      display: none;
+      grid-template-columns: 340px 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+    .admin-workspace.active {
+      display: grid;
+    }
+    @media (max-width: 960px) {
+      .admin-workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Sidebar Albums List */
+    .sidebar-panel {
+      border: 2px solid #000;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 2px solid #000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fafafa;
+    }
+    .panel-header h2 {
+      margin: 0;
+      font-family: "Geist Mono", monospace;
+      font-size: 13px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .album-list {
+      display: flex;
+      flex-direction: column;
+      max-height: 75vh;
+      overflow-y: auto;
+    }
+    .album-list-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid #e0e0e0;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .album-list-item:hover {
+      background: #f5f5f5;
+    }
+    .album-list-item.selected {
+      background: #000;
+      color: #fff;
+    }
+    .album-list-item.selected .album-item-meta {
+      color: #ccc;
+    }
+    .album-thumb {
+      width: 44px;
+      height: 56px;
+      border: 1.5px solid #000;
+      object-fit: cover;
+      background: #eee;
+      flex-shrink: 0;
+    }
+    .album-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .album-item-title {
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .album-item-meta {
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      color: var(--gray);
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .order-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .order-btn {
+      background: transparent;
+      border: 1px solid currentColor;
+      color: inherit;
+      font-size: 10px;
+      padding: 2px 5px;
+      cursor: pointer;
+    }
+
+    /* Editor Main Area */
+    .editor-panel {
+      border: 2px solid #000;
+      display: flex;
+      flex-direction: column;
+    }
+    .editor-body {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 720px) {
+      .form-grid, .form-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Ultra-HD Drag & Drop Upload Zone */
+    .upload-dropzone {
+      border: 2px dashed #000;
+      background: #fafafa;
+      padding: 32px 24px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .upload-dropzone:hover, .upload-dropzone.dragover {
+      background: #f0f0f0;
+      border-style: solid;
+    }
+    .upload-dropzone strong {
+      font-family: "Inter Display", sans-serif;
+      font-size: 20px;
+      text-transform: uppercase;
+    }
+    .upload-dropzone p {
+      margin: 0;
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      color: var(--gray);
+      max-width: 600px;
+      line-height: 1.5;
+    }
+    .upload-progress-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 16px;
+      border: 1.5px solid #000;
+      background: #fff;
+    }
+    .upload-progress-box.active {
+      display: flex;
+    }
+    .progress-bar-track {
+      width: 100%;
+      height: 10px;
+      border: 1px solid #000;
+      background: #eee;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: #000;
+      width: 0%;
+      transition: width 0.2s;
+    }
+
+    /* Photos Grid inside Album Editor */
+    .admin-photos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 16px;
+    }
+    .admin-photo-card {
+      border: 2px solid #000;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      position: relative;
+    }
+    .admin-photo-card.is-cover {
+      box-shadow: 4px 4px 0 #000;
+    }
+    .cover-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: #000;
+      color: #fff;
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      padding: 3px 7px;
+      text-transform: uppercase;
+      z-index: 2;
+    }
+    .res-badge {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(255,255,255,0.92);
+      color: #000;
+      border: 1px solid #000;
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      z-index: 2;
+    }
+    .admin-photo-preview {
+      width: 100%;
+      aspect-ratio: 0.75;
+      position: relative;
+      background: #eee;
+      overflow: hidden;
+      border-bottom: 1.5px solid #000;
+    }
+    .admin-photo-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .admin-photo-controls {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .admin-photo-controls input {
+      width: 100%;
+      border: 1px solid #ccc;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: "Geist", sans-serif;
+    }
+    .admin-photo-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #000;
+      color: #fff;
+      border: 2px solid #000;
+      padding: 14px 20px;
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      z-index: 9999;
+      display: none;
+    }
+    .toast.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <header class="admin-topbar">
+    <div class="admin-brand">
+      <strong>STUDIO ADMIN — PORTFOLIO & CUSTOMIZATION</strong>
+      <span>ÁLBUNS 4K WEBP · PERSONALIZAÇÃO DE CORES, FRASES DO TOPO, WHATSAPP & SUPABASE</span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn" id="btn-tab-albums">📷 ÁLBUNS & FOTOS</button>
+      <button type="button" class="btn" id="btn-tab-customize">🎨 PERSONALIZAR SITE INTEIRO</button>
+      <button type="button" class="btn" id="btn-tab-supabase">⚡ SUPABASE CLOUD</button>
+      <a href="/" target="_blank" class="btn">↗ VER SITE AO VIVO</a>
+    </div>
+  </header>
+
+  <!-- Login Box -->
+  <div class="login-screen" id="login-screen">
+    <span class="mono-title">▪ ACESSO RESTRITO AO PORTFÓLIO</span>
+    <h1 style="font-family:'Inter Display',sans-serif;font-size:28px;margin:0;text-transform:uppercase">ENTRAR NO PAINEL</h1>
+    <p style="margin:0;color:var(--gray);font-size:13px">Digite a senha de administrador para gerenciar álbuns, cores, frases, WhatsApp e Supabase. (Padrão: <code>admin123</code>)</p>
+    <form id="login-form" style="display:flex;flex-direction:column;gap:14px">
+      <div class="field">
+        <label>SENHA DE ADMINISTRADOR</label>
+        <input type="password" id="login-password" value="admin123" required>
+      </div>
+      <button type="submit" class="btn btn-primary">ACESSAR PAINEL &rarr;</button>
+      <p id="login-error" style="color:#dc2626;font-family:'Geist Mono',monospace;font-size:12px;margin:0;display:none"></p>
+    </form>
+  </div>
+
+  <!-- Admin Workspace -->
+  <div class="admin-workspace" id="admin-workspace">
+    <!-- Left Sidebar: Albums -->
+    <aside class="sidebar-panel">
+      <div class="panel-header">
+        <h2>ÁLBUNS [<span id="albums-total-count">0</span>]</h2>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-new-album">[+] NOVO ÁLBUM</button>
+      </div>
+      <div class="album-list" id="album-list"></div>
+    </aside>
+
+    <!-- Right Main Panel -->
+    <section class="editor-panel" id="editor-panel">
+      <!-- Populated dynamically by admin.js -->
+    </section>
+  </div>
+
+  <div class="toast" id="admin-toast"></div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

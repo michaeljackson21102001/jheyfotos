@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="doc-title">Millena Krás | Portfolio</title>
+  <meta name="description" content="Sharing my photography and visuals works.">
+  <link href="/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png" rel="icon">
+  <link rel="apple-touch-icon" href="/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png">
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="back-to-top" style="position:absolute;top:0;left:0;width:1px;height:1px"></div>
+
+  <div class="page-shell">
+    <!-- Fixed Header Navigation (Identical to Reference) -->
+    <div class="nav-wrapper">
+      <header class="nav-header">
+        <div class="nav-inner">
+          <!-- Mobile Menu Button -->
+          <button type="button" class="mobile-menu-trigger" id="mobile-menu-btn" aria-label="Menu">
+            <div class="hamburger-box">
+              <div class="hamburger-line"></div>
+              <div class="hamburger-line"></div>
+              <div class="hamburger-line"></div>
+            </div>
+            <span class="nav-link">MENU</span>
+          </button>
+
+          <!-- Desktop / Tablet Brand Logo -->
+          <a href="/" class="brand-logo" data-route="/">
+            <span class="brand-name" id="nav-artist-name">MILLENA KRÁS</span>
+            <span class="brand-job" id="nav-job-title">Photographer | Visual Artist</span>
+          </a>
+
+          <!-- Mobile Centered Monogram -->
+          <a href="/" class="mobile-monogram" data-route="/" id="nav-monogram">M</a>
+
+          <!-- Mobile Right Quick Counter -->
+          <a href="/works" class="mobile-right-action" data-route="/works" id="mobile-works-count">WORKS [0]</a>
+
+          <!-- Desktop / Tablet Nav Links -->
+          <nav>
+            <ul class="nav-links">
+              <li class="nav-item">
+                <a href="/works" class="nav-link" data-route="/works">WORKS</a>
+                <span class="nav-counter" id="nav-works-count">[0]</span>
+              </li>
+              <li class="nav-item">
+                <a href="/about" class="nav-link" data-route="/about">About</a>
+              </li>
+              <li class="nav-item">
+                <a href="/contact" class="nav-link" data-route="/contact">Contact</a>
+              </li>
+              <li class="nav-item" id="nav-wa-item" style="display:none">
+                <a href="#" target="_blank" rel="noopener" class="nav-link" id="nav-wa-link">WHATSAPP</a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+        <div class="nav-bottom-line"></div>
+      </header>
+
+      <!-- Mobile Drawer Menu -->
+      <div class="mobile-nav-drawer" id="mobile-drawer">
+        <div class="nav-item">
+          <a href="/" class="nav-link" data-route="/">HOME</a>
+        </div>
+        <div class="nav-item">
+          <a href="/works" class="nav-link" data-route="/works">WORKS</a>
+          <span class="nav-counter" id="drawer-works-count">[0]</span>
+        </div>
+        <div class="nav-item">
+          <a href="/about" class="nav-link" data-route="/about">ABOUT</a>
+        </div>
+        <div class="nav-item">
+          <a href="/contact" class="nav-link" data-route="/contact">CONTACT</a>
+        </div>
+        <div class="nav-item" id="drawer-wa-item" style="display:none">
+          <a href="#" target="_blank" rel="noopener" class="nav-link" id="drawer-wa-link">WHATSAPP ↗</a>
+        </div>
+        <div class="nav-item" style="border-bottom:none;padding-bottom:0">
+          <a href="/admin" class="nav-link" style="color:var(--gray-text);font-size:13px">▪ PAINEL ADMIN (UPLOAD & PERSONALIZAÇÃO)</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Dynamic View Root -->
+    <main class="main-root" id="app-root">
+      <!-- Rendered dynamically by app.js -->
+    </main>
+
+    <!-- Footer (Exact Replica of Reference) -->
+    <div class="footer-outer">
+      <footer class="footer-container">
+        <div class="footer-wrapper">
+          <div class="footer-top">
+            <ul class="footer-contact-links">
+              <li>
+                <a href="mailto:hello@millenakras.com" id="footer-email">MAIL: HELLO@MILLENAKRAS.COM</a>
+              </li>
+              <li>
+                <a href="https://www.instagram.com/millenakras/" target="_blank" rel="noopener" id="footer-insta">INSTA: @millenakras</a>
+              </li>
+              <li id="footer-wa-li" style="display:none">
+                <a href="#" target="_blank" rel="noopener" id="footer-wa-link">WHATSAPP: +55 11 99999-9999</a>
+              </li>
+            </ul>
+          </div>
+
+          <div class="footer-middle-bar">
+            <a href="/contact" class="footer-middle-link" data-route="/contact">▪ GET IN TOUCH</a>
+            <a href="/works" class="footer-middle-link" data-route="/works">▪ ALL ALBUMS</a>
+            <a href="/about" class="footer-middle-link" data-route="/about">▪ ABOUT ARTIST</a>
+            <a href="/admin" class="footer-middle-link">▪ ADMIN PANEL</a>
+          </div>
+
+          <div class="footer-bottom">
+            <a href="#back-to-top" class="back-to-top-link" id="back-to-top-btn">Back to Top ↑</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Configurable Direct WhatsApp Floating Button -->
+  <a href="#" target="_blank" rel="noopener" class="whatsapp-fab" id="whatsapp-fab" aria-label="Conversar no WhatsApp">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.122 1.534 5.854l-1.534 5.603 5.756-1.51c1.693.924 3.635 1.453 5.702 1.453 6.627 0 12-5.373 12-12 0-6.627-5.373-12-11.458-11.4z"/>
+    </svg>
+    <span id="whatsapp-fab-text">WHATSAPP</span>
+  </a>
+
+  <!-- Fullscreen Ultra-HD Lightbox -->
+  <div class="lightbox-overlay" id="lightbox" role="dialog" aria-modal="true" aria-label="Visualizador de Foto Ultra-HD">
+    <div class="lightbox-topbar">
+      <div class="lightbox-counter" id="lb-counter">01 / 01</div>
+      <div class="lightbox-controls">
+        <button type="button" class="lb-btn" id="lb-zoom-btn">[+] ZOOM 1:1 ORIGINAL</button>
+        <a href="#" download class="lb-btn" id="lb-download-btn">[↓] ORIGINAL HD</a>
+        <button type="button" class="lb-btn" id="lb-close-btn">[X] CLOSE</button>
+      </div>
+    </div>
+
+    <button type="button" class="lightbox-arrow prev" id="lb-prev-btn" aria-label="Foto anterior">&larr;</button>
+    <button type="button" class="lightbox-arrow next" id="lb-next-btn" aria-label="Próxima foto">&rarr;</button>
+
+    <div class="lightbox-stage" id="lb-stage">
+      <img src="" alt="" class="lightbox-img" id="lb-img">
+    </div>
+
+    <div class="lightbox-bottombar">
+      <span id="lb-caption">CAPTION</span>
+      <span id="lb-resolution">3000 × 4000 PX · ULTRA HD</span>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
