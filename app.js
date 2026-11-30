@@ -614,6 +614,13 @@
 
   function renderRoute() {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const hash = window.location.hash.replace(/^#/, '');
+
+    // If user navigates to /admin or #admin inside index.html/404.html, redirect to /admin.html if not already there
+    if (path === '/admin' || path.startsWith('/admin/') || hash === 'admin') {
+      window.location.replace('/admin.html');
+      return;
+    }
 
     document.querySelectorAll('.nav-link[data-route]').forEach((a) => {
       const r = a.getAttribute('data-route');
