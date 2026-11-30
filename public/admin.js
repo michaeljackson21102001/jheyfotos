@@ -648,20 +648,30 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
 
     editorPanel.innerHTML = `
       <div class="panel-header">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <button type="button" class="btn btn-sm mobile-back-to-list-btn" id="btn-mob-back-list">&larr; LISTA DE ÁLBUNS</button>
-          <h2>EDITANDO ÁLBUM: ${esc(album.title)}</h2>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%">
+          <button type="button" class="btn btn-sm mobile-back-to-list-btn" id="btn-mob-back-list">&larr; VOLTAR AOS ÁLBUNS</button>
           <span class="mono-title" style="color:${sbActive ? '#16a34a' : '#767676'}">
             ${sbActive ? '● SUPABASE ATIVO' : '● LOCAL'}
           </span>
-          <a href="/works/${esc(album.slug)}" target="_blank" class="btn btn-sm">↗ VER ÁLBUM</a>
-          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-album">EXCLUIR</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%">
+          <h2 style="flex:1;min-width:140px">${esc(album.title)}</h2>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <a href="/works/${esc(album.slug)}" target="_blank" class="btn btn-sm">↗ VER</a>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-delete-album">EXCLUIR</button>
+          </div>
         </div>
       </div>
 
       <div class="editor-body">
+        <!-- Quick Mobile Album Selector -->
+        <div class="field mobile-back-to-list-btn" style="flex-direction:column;width:100%;background:#fafafa;padding:12px;border:1.5px solid #000">
+          <label>ÁLBUM SELECIONADO PARA EDITAR / SUBIR FOTOS:</label>
+          <select id="mobile-quick-album-select" style="width:100%;border:1.5px solid #000;padding:10px;font-weight:700">
+            ${state.albums.map((a) => `<option value="${esc(a.id)}" ${a.id === album.id ? 'selected' : ''}>${esc(a.title)} (${(a.photos || []).length} fotos)</option>`).join('')}
+          </select>
+        </div>
+
         <form id="album-meta-form" style="display:flex;flex-direction:column;gap:16px">
           <span class="mono-title">▪ 1. INFORMAÇÕES DO ÁLBUM (CAPA & DETALHES)</span>
           <div class="form-grid">
@@ -687,7 +697,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
             <textarea name="description" placeholder="Descreva a atmosfera, equipamento ou contexto desse ensaio/show...">${esc(album.description || '')}</textarea>
           </div>
           <div style="display:flex;justify-content:flex-end">
-            <button type="submit" class="btn btn-primary">SALVAR INFORMAÇÕES DO ÁLBUM</button>
+            <button type="submit" class="btn btn-primary" style="width:100%">SALVAR INFORMAÇÕES DO ÁLBUM</button>
           </div>
         </form>
 
@@ -695,23 +705,21 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
 
         <!-- Smart Optimization Mode + Dropzone -->
         <div style="display:flex;flex-direction:column;gap:14px">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
-            <span class="mono-title">▪ 2. SUBIR FOTOS EM QUALIDADE MÁXIMA (OTIMIZAÇÃO INTELIGENTE SUPABASE)</span>
-            <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-family:'Geist Mono',monospace;font-size:11px;font-weight:700">MODO DE QUALIDADE:</label>
-              <select id="opt-mode-select" style="border:1.5px solid #000;padding:6px 10px;font-family:'Geist Mono',monospace;font-size:11px;background:#fff">
-                <option value="webp4k" ${state.uploadOptimizationMode === 'webp4k' ? 'selected' : ''}>★ 4K ULTRA-HD WEBP 93% (Recomendado: ~700KB/foto — Cabem +1.200 fotos em 1GB)</option>
-                <option value="webp6k" ${state.uploadOptimizationMode === 'webp6k' ? 'selected' : ''}>6K MASTER WEBP 95% (Zoom Extremo: ~1.4MB/foto — Cabem ~700 fotos em 1GB)</option>
-                <option value="original" ${state.uploadOptimizationMode === 'original' ? 'selected' : ''}>ARQUIVO 100% BRUTO ORIGINAL (Sem compressão — Ocupa 10MB a 25MB/foto)</option>
-              </select>
-            </div>
+          <span class="mono-title">▪ 2. SUBIR FOTOS EM QUALIDADE MÁXIMA</span>
+          <div class="field">
+            <label>MODO DE OTIMIZAÇÃO (PARA NÃO LOTAR O SUPABASE):</label>
+            <select id="opt-mode-select" style="width:100%;max-width:100%;border:1.5px solid #000;padding:10px;font-family:'Geist Mono',monospace;font-size:12px;background:#fff">
+              <option value="webp4k" ${state.uploadOptimizationMode === 'webp4k' ? 'selected' : ''}>★ 4K WEBP 93% (~700KB · +1.200 fotos/1GB)</option>
+              <option value="webp6k" ${state.uploadOptimizationMode === 'webp6k' ? 'selected' : ''}>6K WEBP 95% (~1.4MB · ~700 fotos/1GB)</option>
+              <option value="original" ${state.uploadOptimizationMode === 'original' ? 'selected' : ''}>100% BRUTO ORIGINAL (10MB a 25MB/foto)</option>
+            </select>
           </div>
 
           <label class="upload-dropzone" id="dropzone">
             <input type="file" id="file-input" multiple accept="image/jpeg,image/png,image/webp,image/avif" style="display:none">
-            <strong>[+] ARRASTE FOTOS AQUI OU CLIQUE PARA SELECIONAR</strong>
+            <strong>[+] TOCAR PARA SELECIONAR OU ARRASTAR FOTOS</strong>
             <p>
-              No modo <strong>★ 4K ULTRA-HD WEBP 93%</strong>, cada foto mantém 100% da nitidez, granulação e cores em 4K (até 4096px) mas reduz o tamanho de ~18MB para ~700KB, permitindo armazenar mais de 1.200 fotos sem lotar o Supabase e carregando instantaneamente no celular e no computador!
+              No modo <strong>★ 4K WEBP 93%</strong>, cada foto mantém 100% da nitidez em 4K (até 4096px) reduzindo de ~18MB para ~700KB.
             </p>
           </label>
 
@@ -758,6 +766,15 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       mobBackBtn.addEventListener('click', () => {
         setMobileView('list');
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    const mobQuickSelect = document.getElementById('mobile-quick-album-select');
+    if (mobQuickSelect) {
+      mobQuickSelect.addEventListener('change', (e) => {
+        state.selectedAlbumId = e.target.value;
+        renderSidebar();
+        renderEditor();
       });
     }
 
