@@ -139,6 +139,20 @@
     const drawerWaLink = document.getElementById('drawer-wa-link');
     const footerWaLi = document.getElementById('footer-wa-li');
     const footerWaLink = document.getElementById('footer-wa-link');
+    const mobTabWa = document.getElementById('mob-tab-wa');
+    const mobTabWorksLabel = document.getElementById('mob-tab-works-label');
+    const metaTheme = document.getElementById('meta-theme-color');
+
+    if (metaTheme && s.theme && s.theme.bgColor) {
+      metaTheme.setAttribute('content', s.theme.bgColor);
+    }
+    if (mobTabWorksLabel) {
+      mobTabWorksLabel.textContent = `WORKS [${count}]`;
+    }
+    if (mobTabWa) {
+      mobTabWa.style.display = waEnabled ? 'flex' : 'none';
+      mobTabWa.href = waUrl;
+    }
 
     if (fab) {
       fab.href = waUrl;
@@ -569,6 +583,27 @@
   lbNextBtn.addEventListener('click', nextSlide);
   lbPrevBtn.addEventListener('click', prevSlide);
 
+  // Touch Swipe Left/Right on Mobile Lightbox (when not zoomed 1:1)
+  let touchStartX = 0;
+  let touchStartY = 0;
+  lbStage.addEventListener('touchstart', (e) => {
+    if (state.lightbox.zoomed || e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  lbStage.addEventListener('touchend', (e) => {
+    if (state.lightbox.zoomed || !touchStartX) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    touchStartX = 0;
+    touchStartY = 0;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) nextSlide();
+      else prevSlide();
+    }
+  }, { passive: true });
+
   document.addEventListener('keydown', (e) => {
     if (!state.lightbox.open) return;
     if (e.key === 'Escape') closeLightbox();
@@ -579,15 +614,23 @@
   // =========================================================
   // ROUTING & NAVIGATION
   // =========================================================
+  const mobileBackdrop = document.getElementById('mobile-drawer-backdrop');
+
   function closeMobileDrawer() {
     mobileMenuBtn.classList.remove('open');
     mobileDrawer.classList.remove('open');
+    if (mobileBackdrop) mobileBackdrop.classList.remove('open');
   }
 
   mobileMenuBtn.addEventListener('click', () => {
-    mobileMenuBtn.classList.toggle('open');
-    mobileDrawer.classList.toggle('open');
+    const isOpen = mobileDrawer.classList.toggle('open');
+    mobileMenuBtn.classList.toggle('open', isOpen);
+    if (mobileBackdrop) mobileBackdrop.classList.toggle('open', isOpen);
   });
+
+  if (mobileBackdrop) {
+    mobileBackdrop.addEventListener('click', closeMobileDrawer);
+  }
 
   function navigateTo(path) {
     closeMobileDrawer();
@@ -622,9 +665,12 @@
       return;
     }
 
-    document.querySelectorAll('.nav-link[data-route]').forEach((a) => {
+    document.querySelectorAll('.nav-link[data-route], .mob-tab-item[data-route]').forEach((a) => {
       const r = a.getAttribute('data-route');
-      a.classList.toggle('active', r === path || (r === '/works' && path.startsWith('/works')));
+      const isHome = (path === '/' || path === '/index.html') && r === '/';
+      const isWorks = (path === '/works' || path.startsWith('/works/')) && r === '/works';
+      const isExact = r !== '/' && r !== '/works' && r === path;
+      a.classList.toggle('active', isHome || isWorks || isExact);
     });
 
     if (path === '/' || path === '/index.html') {

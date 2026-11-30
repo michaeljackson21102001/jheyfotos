@@ -2,9 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title id="doc-title">Millena Krás | Portfolio</title>
   <meta name="description" content="Sharing my photography and visuals works.">
+  <meta name="theme-color" content="#ffffff" id="meta-theme-color">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.json">
   <link href="/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png" rel="icon">
   <link rel="apple-touch-icon" href="/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png">
   <link rel="stylesheet" href="/fonts.css">
@@ -14,7 +18,7 @@
   <div id="back-to-top" style="position:absolute;top:0;left:0;width:1px;height:1px"></div>
 
   <div class="page-shell">
-    <!-- Fixed Header Navigation (Identical to Reference) -->
+    <!-- Fixed Header Navigation (Identical to Reference on Desktop + App Bar on Mobile) -->
     <div class="nav-wrapper">
       <header class="nav-header">
         <div class="nav-inner">
@@ -62,20 +66,26 @@
         <div class="nav-bottom-line"></div>
       </header>
 
+      <!-- Mobile Drawer Menu Backdrop -->
+      <div class="mobile-drawer-backdrop" id="mobile-drawer-backdrop"></div>
+
       <!-- Mobile Drawer Menu -->
       <div class="mobile-nav-drawer" id="mobile-drawer">
         <div class="nav-item">
           <a href="/" class="nav-link" data-route="/">HOME</a>
+          <span class="nav-counter">&rarr;</span>
         </div>
         <div class="nav-item">
-          <a href="/works" class="nav-link" data-route="/works">WORKS</a>
+          <a href="/works" class="nav-link" data-route="/works">WORKS / ÁLBUNS</a>
           <span class="nav-counter" id="drawer-works-count">[0]</span>
         </div>
         <div class="nav-item">
           <a href="/about" class="nav-link" data-route="/about">ABOUT</a>
+          <span class="nav-counter">&rarr;</span>
         </div>
         <div class="nav-item">
           <a href="/contact" class="nav-link" data-route="/contact">CONTACT</a>
+          <span class="nav-counter">&rarr;</span>
         </div>
         <div class="nav-item" id="drawer-wa-item" style="display:none;border-bottom:none;padding-bottom:0">
           <a href="#" target="_blank" rel="noopener" class="nav-link" id="drawer-wa-link">WHATSAPP ↗</a>
@@ -120,6 +130,30 @@
     </div>
   </div>
 
+  <!-- Native App-Like Mobile Bottom Tab Navigation Bar (< 810px) -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Navegação Mobile">
+    <a href="/" class="mob-tab-item active" data-route="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/></svg>
+      <span>HOME</span>
+    </a>
+    <a href="/works" class="mob-tab-item" data-route="/works">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+      <span id="mob-tab-works-label">WORKS</span>
+    </a>
+    <a href="/about" class="mob-tab-item" data-route="/about">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      <span>ABOUT</span>
+    </a>
+    <a href="/contact" class="mob-tab-item" data-route="/contact">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+      <span>CONTACT</span>
+    </a>
+    <a href="#" target="_blank" rel="noopener" class="mob-tab-item mob-tab-wa" id="mob-tab-wa" style="display:none">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.122 1.534 5.854l-1.534 5.603 5.756-1.51c1.693.924 3.635 1.453 5.702 1.453 6.627 0 12-5.373 12-12 0-6.627-5.373-12-11.458-11.4z"/></svg>
+      <span id="mob-tab-wa-text">WHATS</span>
+    </a>
+  </nav>
+
   <!-- Configurable Direct WhatsApp Floating Button -->
   <a href="#" target="_blank" rel="noopener" class="whatsapp-fab" id="whatsapp-fab" aria-label="Conversar no WhatsApp">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -128,14 +162,14 @@
     <span id="whatsapp-fab-text">WHATSAPP</span>
   </a>
 
-  <!-- Fullscreen Ultra-HD Lightbox -->
+  <!-- Fullscreen Ultra-HD Lightbox (With Touch Swipe Support) -->
   <div class="lightbox-overlay" id="lightbox" role="dialog" aria-modal="true" aria-label="Visualizador de Foto Ultra-HD">
     <div class="lightbox-topbar">
       <div class="lightbox-counter" id="lb-counter">01 / 01</div>
       <div class="lightbox-controls">
-        <button type="button" class="lb-btn" id="lb-zoom-btn">[+] ZOOM 1:1 ORIGINAL</button>
-        <a href="#" download class="lb-btn" id="lb-download-btn">[↓] ORIGINAL HD</a>
-        <button type="button" class="lb-btn" id="lb-close-btn">[X] CLOSE</button>
+        <button type="button" class="lb-btn" id="lb-zoom-btn">[+] ZOOM 1:1</button>
+        <a href="#" download class="lb-btn" id="lb-download-btn">[↓] HD</a>
+        <button type="button" class="lb-btn" id="lb-close-btn">[X] FECHAR</button>
       </div>
     </div>
 
@@ -148,7 +182,7 @@
 
     <div class="lightbox-bottombar">
       <span id="lb-caption">CAPTION</span>
-      <span id="lb-resolution">3000 × 4000 PX · ULTRA HD</span>
+      <span id="lb-resolution">3000 × 4000 PX · DESLIZE &larr; &rarr;</span>
     </div>
   </div>
 

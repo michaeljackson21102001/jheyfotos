@@ -57,6 +57,21 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
   const tabCustomizeBtn = document.getElementById('btn-tab-customize');
   const tabSupabaseBtn = document.getElementById('btn-tab-supabase');
 
+  const adminBottomNav = document.getElementById('admin-bottom-nav');
+  const mobAdminAlbums = document.getElementById('mob-admin-albums');
+  const mobAdminUpload = document.getElementById('mob-admin-upload');
+  const mobAdminCustomize = document.getElementById('mob-admin-customize');
+  const mobAdminSupabase = document.getElementById('mob-admin-supabase');
+
+  let mobileViewMode = 'list'; // 'list' | 'editor'
+
+  function setMobileView(view) {
+    mobileViewMode = view;
+    workspace.classList.toggle('mob-view-list', view === 'list');
+    workspace.classList.toggle('mob-view-editor', view === 'editor');
+    syncTopbarTabs();
+  }
+
   function esc(str) {
     return String(str ?? '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;',
@@ -79,6 +94,11 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     tabAlbumsBtn.classList.toggle('active-tab', state.mode === 'album');
     tabCustomizeBtn.classList.toggle('active-tab', state.mode === 'customize');
     tabSupabaseBtn.classList.toggle('active-tab', state.mode === 'supabase');
+
+    if (mobAdminAlbums) mobAdminAlbums.classList.toggle('active', state.mode === 'album' && mobileViewMode === 'list');
+    if (mobAdminUpload) mobAdminUpload.classList.toggle('active', state.mode === 'album' && mobileViewMode === 'editor');
+    if (mobAdminCustomize) mobAdminCustomize.classList.toggle('active', state.mode === 'customize');
+    if (mobAdminSupabase) mobAdminSupabase.classList.toggle('active', state.mode === 'supabase');
   }
 
   function slugify(text) {
@@ -350,6 +370,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     token = '';
     localStorage.removeItem(TOKEN_KEY);
     workspace.classList.remove('active');
+    if (adminBottomNav) adminBottomNav.classList.remove('visible');
     loginScreen.style.display = 'flex';
   }
 
@@ -396,8 +417,10 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         if (e.target.closest('.order-btn')) return;
         state.mode = 'album';
         state.selectedAlbumId = item.getAttribute('data-select-album');
+        setMobileView('editor');
         renderSidebar();
         renderEditor();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
 
@@ -625,13 +648,16 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
 
     editorPanel.innerHTML = `
       <div class="panel-header">
-        <h2>EDITANDO ÁLBUM: ${esc(album.title)}</h2>
-        <div style="display:flex;gap:10px;align-items:center">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm mobile-back-to-list-btn" id="btn-mob-back-list">&larr; LISTA DE ÁLBUNS</button>
+          <h2>EDITANDO ÁLBUM: ${esc(album.title)}</h2>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <span class="mono-title" style="color:${sbActive ? '#16a34a' : '#767676'}">
-            ${sbActive ? '● STORAGE: SUPABASE CLOUD ATIVO' : '● STORAGE: DISCO LOCAL'}
+            ${sbActive ? '● SUPABASE ATIVO' : '● LOCAL'}
           </span>
-          <a href="/works/${esc(album.slug)}" target="_blank" class="btn btn-sm">↗ VER PÁGINA DO ÁLBUM</a>
-          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-album">EXCLUIR ÁLBUM</button>
+          <a href="/works/${esc(album.slug)}" target="_blank" class="btn btn-sm">↗ VER ÁLBUM</a>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-album">EXCLUIR</button>
         </div>
       </div>
 
@@ -726,6 +752,14 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         </div>
       </div>
     `;
+
+    const mobBackBtn = document.getElementById('btn-mob-back-list');
+    if (mobBackBtn) {
+      mobBackBtn.addEventListener('click', () => {
+        setMobileView('list');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
 
     document.getElementById('opt-mode-select').addEventListener('change', (e) => {
       state.uploadOptimizationMode = e.target.value;
@@ -1309,24 +1343,67 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     });
   }
 
-  // Topbar Tab Buttons
+  // Topbar & Mobile Bottom Bar Tab Buttons
   tabAlbumsBtn.addEventListener('click', () => {
     state.mode = 'album';
+    setMobileView('editor');
     renderSidebar();
     renderEditor();
   });
 
   tabCustomizeBtn.addEventListener('click', () => {
     state.mode = 'customize';
+    setMobileView('editor');
     renderSidebar();
     renderEditor();
   });
 
   tabSupabaseBtn.addEventListener('click', () => {
     state.mode = 'supabase';
+    setMobileView('editor');
     renderSidebar();
     renderEditor();
   });
+
+  if (mobAdminAlbums) {
+    mobAdminAlbums.addEventListener('click', () => {
+      state.mode = 'album';
+      setMobileView('list');
+      renderSidebar();
+      renderEditor();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (mobAdminUpload) {
+    mobAdminUpload.addEventListener('click', () => {
+      state.mode = 'album';
+      setMobileView('editor');
+      renderSidebar();
+      renderEditor();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (mobAdminCustomize) {
+    mobAdminCustomize.addEventListener('click', () => {
+      state.mode = 'customize';
+      setMobileView('editor');
+      renderSidebar();
+      renderEditor();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (mobAdminSupabase) {
+    mobAdminSupabase.addEventListener('click', () => {
+      state.mode = 'supabase';
+      setMobileView('editor');
+      renderSidebar();
+      renderEditor();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
 
   document.getElementById('btn-new-album').addEventListener('click', async () => {
     const title = prompt('Digite o nome do novo álbum (ex: Bring Me The Horizon | Live 2026):');
@@ -1345,10 +1422,22 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     state.albums.unshift(res.album);
     state.mode = 'album';
     state.selectedAlbumId = res.album.id;
+    setMobileView('editor');
     renderSidebar();
     renderEditor();
     showToast(`Álbum "${res.album.title}" criado! Agora arraste as fotos Ultra-HD.`);
   });
+
+  function showWorkspaceUI() {
+    loginScreen.style.display = 'none';
+    workspace.classList.add('active');
+    if (adminBottomNav) adminBottomNav.classList.add('visible');
+    if (window.innerWidth <= 900) {
+      setMobileView('list');
+    } else {
+      setMobileView('editor');
+    }
+  }
 
   // Login Handler (Works both on Local Node Server and Static Cloudflare Pages)
   document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -1386,8 +1475,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       }
 
       localStorage.setItem(TOKEN_KEY, token);
-      loginScreen.style.display = 'none';
-      workspace.classList.add('active');
+      showWorkspaceUI();
       await loadPortfolio();
     } catch (err) {
       errEl.textContent = `▪ ${err.message}`;
@@ -1406,8 +1494,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         const res = await apiRes.json();
         if (res.ok) {
           hasNodeBackend = true;
-          loginScreen.style.display = 'none';
-          workspace.classList.add('active');
+          showWorkspaceUI();
           await loadPortfolio();
           return;
         }
@@ -1416,8 +1503,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
 
     if (token === 'static_admin_session' || token.length > 10) {
       hasNodeBackend = false;
-      loginScreen.style.display = 'none';
-      workspace.classList.add('active');
+      showWorkspaceUI();
       await loadPortfolio();
     } else {
       logout();

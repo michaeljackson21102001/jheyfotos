@@ -13,8 +13,11 @@
   --border-footer: #222222;
   --selection-bg: #e7e7e7;
   --selection-fg: #000000;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
 
 * {
@@ -35,6 +38,7 @@ html, body {
   font-family: "Geist", "Inter", sans-serif;
   font-size: 16px;
   scroll-behavior: smooth;
+  overscroll-behavior-y: none;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -43,9 +47,10 @@ h1, h2, h3, h4, h5, h6, p, figure, ul, li {
   padding: 0;
 }
 
-a {
+a, button {
   color: inherit;
   text-decoration: none;
+  touch-action: manipulation;
 }
 
 /* =========================================================
@@ -65,12 +70,13 @@ a {
 
 @media (max-width: 809.98px) {
   .page-shell {
-    gap: 80px;
+    gap: 56px;
+    padding-bottom: calc(74px + var(--safe-bottom));
   }
 }
 
 /* =========================================================
-   NAVIGATION HEADER (Desktop, Tablet & Mobile)
+   NAVIGATION HEADER (Desktop, Tablet & Mobile App Topbar)
    ========================================================= */
 .nav-wrapper {
   position: fixed;
@@ -84,10 +90,16 @@ a {
   background-color: var(--bg);
 }
 
+@media (max-width: 809.98px) {
+  .nav-wrapper {
+    height: 64px;
+  }
+}
+
 .nav-header {
   width: 100%;
   max-width: 1200px;
-  height: 72px;
+  height: 100%;
   margin: 0 auto;
   position: relative;
 }
@@ -157,8 +169,8 @@ a {
 /* Mobile Circular Monogram Logo */
 .mobile-monogram {
   display: none;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 100px;
   background-color: var(--accent);
   color: var(--bg);
@@ -169,10 +181,15 @@ a {
   top: 50%;
   transform: translate(-50%, -50%);
   font-family: "Utara Variable", sans-serif;
-  font-size: 25px;
+  font-size: 23px;
   font-weight: 700;
-  line-height: 1.12em;
+  line-height: 1;
   z-index: 2;
+  transition: transform 0.15s ease;
+}
+
+.mobile-monogram:active {
+  transform: translate(-50%, -50%) scale(0.92);
 }
 
 /* Desktop Nav Links */
@@ -223,67 +240,91 @@ a {
   display: none;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   background: none;
   border: none;
-  padding: 0;
+  padding: 8px 4px;
   cursor: pointer;
   color: var(--fg);
 }
 
 .hamburger-box {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   position: relative;
 }
 
 .hamburger-line {
   position: absolute;
-  left: 3px;
+  left: 2px;
   width: 18px;
   height: 2px;
   background-color: var(--fg);
   transition: transform 0.25s ease, opacity 0.2s ease, top 0.25s ease;
 }
 
-.hamburger-line:nth-child(1) { top: 5px; }
-.hamburger-line:nth-child(2) { top: 11px; }
-.hamburger-line:nth-child(3) { top: 17px; }
+.hamburger-line:nth-child(1) { top: 4px; }
+.hamburger-line:nth-child(2) { top: 10px; }
+.hamburger-line:nth-child(3) { top: 16px; }
 
 .mobile-menu-trigger.open .hamburger-line:nth-child(1) {
-  top: 11px;
+  top: 10px;
   transform: rotate(45deg);
 }
 .mobile-menu-trigger.open .hamburger-line:nth-child(2) {
   opacity: 0;
 }
 .mobile-menu-trigger.open .hamburger-line:nth-child(3) {
-  top: 11px;
+  top: 10px;
   transform: rotate(-45deg);
 }
 
 .mobile-right-action {
   display: none;
   font-family: "Geist Mono", monospace;
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: -0.02em;
   text-transform: uppercase;
   color: var(--fg);
+  padding: 8px 4px;
 }
 
-/* Mobile Dropdown Menu Overlay */
+/* Mobile Drawer Backdrop & Animated Sheet */
+.mobile-drawer-backdrop {
+  display: none;
+  position: fixed;
+  top: 64px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(2px);
+  z-index: 98;
+}
+
+.mobile-drawer-backdrop.open {
+  display: block;
+}
+
 .mobile-nav-drawer {
   display: none;
   position: fixed;
-  top: 72px;
+  top: 64px;
   left: 0;
   right: 0;
   background: var(--bg);
   border-bottom: var(--border-w) solid var(--border-black);
-  padding: 24px 16px;
+  padding: 20px 16px 24px;
   z-index: 99;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  animation: slideDownSheet 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideDownSheet {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .mobile-nav-drawer.open {
@@ -292,18 +333,87 @@ a {
 
 .mobile-nav-drawer .nav-item {
   justify-content: space-between;
-  padding-bottom: 12px;
+  padding: 12px 4px;
   border-bottom: 1px solid var(--gray-light);
 }
 
 .mobile-nav-drawer .nav-link {
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 700;
+  width: 100%;
+}
+
+/* =========================================================
+   NATIVE APP BOTTOM TAB BAR FOR MOBILE (< 810px)
+   ========================================================= */
+.mobile-bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(62px + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background-color: var(--bg);
+  border-top: var(--border-w) solid var(--border-black);
+  z-index: 980;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-around;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
+}
+
+.mob-tab-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: "Geist Mono", monospace;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--gray-text);
+  position: relative;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.mob-tab-item svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  transition: transform 0.15s ease;
+}
+
+.mob-tab-item:active svg {
+  transform: scale(0.88);
+}
+
+.mob-tab-item.active {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.mob-tab-item.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 3px;
+  background-color: var(--accent);
+}
+
+.mob-tab-item.mob-tab-wa {
+  color: var(--fg);
 }
 
 @media (max-width: 809.98px) {
   .nav-inner {
-    left: 16px;
-    right: 16px;
+    left: 14px;
+    right: 14px;
   }
   .brand-logo {
     display: none;
@@ -320,10 +430,13 @@ a {
   .mobile-right-action {
     display: block;
   }
+  .mobile-bottom-nav {
+    display: flex;
+  }
 }
 
 /* =========================================================
-   MAIN CONTENT CONTAINER (1200px / 810px / 100% responsive)
+   MAIN CONTENT CONTAINER (1200px / 810px / 100% Full-Width Mobile)
    ========================================================= */
 .main-root {
   width: 1200px;
@@ -332,6 +445,12 @@ a {
   flex-direction: column;
   align-items: center;
   gap: 80px;
+  animation: fadeInView 0.25s ease;
+}
+
+@keyframes fadeInView {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
 }
 
 @media (min-width: 810px) and (max-width: 1199.98px) {
@@ -343,8 +462,8 @@ a {
 @media (max-width: 809.98px) {
   .main-root {
     width: 100%;
-    max-width: 440px;
-    gap: 40px;
+    max-width: 100%;
+    gap: 32px;
   }
 }
 
@@ -398,16 +517,19 @@ a {
 
 @media (max-width: 809.98px) {
   .hero-section {
-    padding: 96px 16px 1px;
+    padding: 84px 16px 0;
+  }
+  .hero-spacer-when-off {
+    padding-top: 64px;
   }
   .hero-title {
-    font-size: 22px;
-    line-height: 1.16em;
+    font-size: clamp(21px, 5.8vw, 27px);
+    line-height: 1.18em;
   }
 }
 
 /* =========================================================
-   CATEGORY FILTER BAR
+   CATEGORY FILTER BAR (Horizontal App Chips on Mobile)
    ========================================================= */
 .filter-bar {
   width: 100%;
@@ -432,10 +554,11 @@ a {
   letter-spacing: -0.02em;
   background: transparent;
   border: none;
-  padding: 4px 0;
+  padding: 6px 0;
   color: var(--gray-text);
   cursor: pointer;
-  border-bottom: 1.5px solid transparent;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -446,11 +569,38 @@ a {
 .filter-btn.active {
   color: var(--accent);
   border-bottom-color: var(--accent);
+  font-weight: 700;
 }
 
 @media (max-width: 809.98px) {
   .filter-bar {
     padding: 0 16px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-tabs {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  .filter-btn {
+    border: 1.5px solid var(--border-black);
+    padding: 8px 14px;
+    font-size: 12px;
+    background: var(--card-bg);
+    color: var(--fg);
+  }
+  .filter-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  .filter-bar .mono-label {
+    display: none;
   }
 }
 
@@ -480,7 +630,7 @@ a {
 
 @media (max-width: 809.98px) {
   .cards-grid {
-    grid-template-columns: repeat(1, minmax(240px, 1fr));
+    grid-template-columns: 1fr;
   }
 }
 
@@ -553,7 +703,7 @@ a {
   border: 1.5px solid var(--border-black);
   font-family: "Geist Mono", monospace;
   font-size: 11px;
-  padding: 3px 7px;
+  padding: 4px 8px;
   letter-spacing: -0.02em;
   text-transform: uppercase;
   z-index: 2;
@@ -580,15 +730,15 @@ a {
 
 .work-card-text {
   width: 100%;
-  padding: 6px 0 12px 20px;
+  padding: 8px 0 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .work-card-category {
   font-family: "Geist Mono", monospace;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.2em;
@@ -608,20 +758,23 @@ a {
 }
 
 @media (max-width: 809.98px) {
+  .work-card-text {
+    padding: 10px 16px 16px;
+  }
   .work-card-title {
-    font-size: 18px;
+    font-size: 20px;
   }
 }
 
 /* =========================================================
-   ALBUM DETAIL PAGE
+   ALBUM DETAIL PAGE (Responsive Sticky Subheader & Grid)
    ========================================================= */
 .album-view {
   width: 100%;
   padding-top: 96px;
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: 40px;
 }
 
 .album-header {
@@ -629,20 +782,23 @@ a {
   padding: 0 24px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .album-back-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   border-bottom: 1.5px solid var(--border-black);
-  padding-bottom: 16px;
+  padding-bottom: 14px;
 }
 
 .back-link {
   font-family: "Geist Mono", monospace;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: -0.02em;
   color: var(--fg);
@@ -650,6 +806,7 @@ a {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+  padding: 6px 0;
 }
 
 .back-link:hover {
@@ -660,9 +817,9 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 12px 16px;
   font-family: "Geist Mono", monospace;
-  font-size: 13px;
+  font-size: 12px;
   text-transform: uppercase;
   color: var(--gray-text);
 }
@@ -693,20 +850,20 @@ a {
 .album-layout-switcher {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   font-family: "Geist Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
 }
 
 .layout-btn {
   font-family: "Geist Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
   background: var(--bg);
   color: var(--fg);
   border: 1.5px solid var(--border-black);
-  padding: 5px 10px;
+  padding: 6px 10px;
   cursor: pointer;
 }
 
@@ -779,28 +936,47 @@ a {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 16px;
+  gap: 8px;
+  padding: 10px 14px;
   background: var(--card-bg);
   border-top: var(--border-w) solid var(--border-black);
   font-family: "Geist Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--gray-text);
   text-transform: uppercase;
 }
 
 @media (max-width: 809.98px) {
+  .album-view {
+    padding-top: 76px;
+    gap: 24px;
+  }
   .album-header {
     padding: 0 16px;
+    gap: 14px;
   }
   .album-title-large {
-    font-size: 28px;
+    font-size: clamp(26px, 7vw, 34px);
   }
-  .album-photos-grid,
-  .album-photos-grid.cols-3 {
+  .album-description {
+    font-size: 14px;
+  }
+  .layout-btn[data-cols="3"] {
+    display: none;
+  }
+  /* On mobile, allow user to switch between 1 col full editorial and 2 col compact grid! */
+  .album-photos-grid.cols-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .album-photos-grid.cols-2 .album-photo-caption-bar {
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+  .album-photos-grid.cols-2 .album-photo-caption-bar span:last-child {
+    display: none;
+  }
+  .album-photos-grid.cols-1 {
     grid-template-columns: 1fr;
-  }
-  .album-photo-item.landscape {
-    grid-column: span 1;
   }
 }
 
@@ -813,7 +989,7 @@ a {
 }
 
 .album-nav-box {
-  padding: 24px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -831,20 +1007,20 @@ a {
 
 .album-nav-label {
   font-family: "Geist Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--gray-text);
   text-transform: uppercase;
 }
 
 .album-nav-name {
   font-family: "Inter Display", sans-serif;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 500;
   color: var(--fg);
 }
 
 /* =========================================================
-   FLOATING WHATSAPP BUTTON (Brutalist & Classic Styles)
+   FLOATING WHATSAPP BUTTON
    ========================================================= */
 .whatsapp-fab {
   position: fixed;
@@ -891,16 +1067,18 @@ a {
 }
 
 @media (max-width: 809.98px) {
+  /* Move above the bottom app tab bar on mobile */
   .whatsapp-fab {
-    bottom: 16px;
-    right: 16px;
+    bottom: calc(74px + var(--safe-bottom));
+    right: 14px;
     padding: 10px 14px;
     font-size: 11px;
+    box-shadow: 3px 3px 0 var(--border-black);
   }
 }
 
 /* =========================================================
-   ULTRA-HD FULLSCREEN LIGHTBOX
+   ULTRA-HD FULLSCREEN LIGHTBOX (App-like Touch Gestures)
    ========================================================= */
 .lightbox-overlay {
   position: fixed;
@@ -918,42 +1096,48 @@ a {
 }
 
 .lightbox-topbar {
-  height: 64px;
-  padding: 0 24px;
+  min-height: 60px;
+  padding: 8px 20px;
   border-bottom: 1.5px solid var(--border-black);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   background: var(--bg);
   z-index: 10;
 }
 
 .lightbox-counter {
   font-family: "Geist Mono", monospace;
-  font-size: 13px;
+  font-size: 12px;
   text-transform: uppercase;
   color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lightbox-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .lb-btn {
   font-family: "Geist Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
   background: var(--bg);
   color: var(--fg);
   border: 1.5px solid var(--border-black);
-  padding: 6px 12px;
+  padding: 8px 12px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 
-.lb-btn:hover {
+.lb-btn:hover, .lb-btn:active {
   background: var(--accent);
   color: var(--bg);
 }
@@ -965,7 +1149,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 20px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .lightbox-stage.zoomed {
@@ -974,13 +1159,20 @@ a {
   cursor: grab;
 }
 
-.lightbox-stage.zoomed:active {
-  cursor: grabbing;
+.lightbox-Img {
+  max-width: 100%;
+  max-height: calc(100vh - 150px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border: var(--border-w) solid var(--border-black);
+  transition: transform 0.2s ease;
+  cursor: zoom-in;
 }
 
 .lightbox-img {
   max-width: 100%;
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 150px);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -1013,41 +1205,44 @@ a {
   z-index: 15;
 }
 
-.lightbox-arrow:hover {
+.lightbox-arrow:hover, .lightbox-arrow:active {
   background: var(--accent);
   color: var(--bg);
 }
 
-.lightbox-arrow.prev { left: 24px; }
-.lightbox-arrow.next { right: 24px; }
+.lightbox-arrow.prev { left: 20px; }
+.lightbox-arrow.next { right: 20px; }
 
 .lightbox-bottombar {
   min-height: 52px;
-  padding: 12px 24px;
+  padding: 10px 20px calc(10px + var(--safe-bottom));
   border-top: 1.5px solid var(--border-black);
   background: var(--bg);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-family: "Geist Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
   color: var(--gray-text);
 }
 
 @media (max-width: 809.98px) {
-  .lightbox-topbar, .lightbox-bottombar {
+  .lightbox-topbar {
     padding: 8px 12px;
   }
   .lightbox-stage {
-    padding: 12px;
+    padding: 8px;
   }
   .lightbox-arrow {
-    width: 38px;
-    height: 38px;
+    width: 42px;
+    height: 42px;
     top: auto;
-    bottom: 64px;
+    bottom: calc(64px + var(--safe-bottom));
     transform: none;
+    box-shadow: 2px 2px 0 var(--border-black);
   }
   .lightbox-arrow.prev { left: 12px; }
   .lightbox-arrow.next { right: 12px; }
@@ -1061,7 +1256,7 @@ a {
   padding: 110px 24px 40px;
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: 40px;
 }
 
 .editorial-grid {
@@ -1075,7 +1270,7 @@ a {
   padding: 36px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .editorial-col:first-child {
@@ -1084,7 +1279,7 @@ a {
 
 .mono-label {
   font-family: "Geist Mono", monospace;
-  font-size: 13px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: -0.02em;
   color: var(--gray-text);
@@ -1092,7 +1287,7 @@ a {
 
 .editorial-body {
   font-family: "Geist", sans-serif;
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.55em;
   color: var(--fg);
   white-space: pre-line;
@@ -1107,17 +1302,20 @@ a {
 
 .specialties-list li {
   font-family: "Geist Mono", monospace;
-  font-size: 14px;
+  font-size: 13px;
   text-transform: uppercase;
   padding: 14px 0;
   border-bottom: 1.5px solid var(--border-black);
   display: flex;
   justify-content: space-between;
+  gap: 12px;
+  word-break: break-word;
 }
 
 @media (max-width: 809.98px) {
   .editorial-page {
-    padding: 96px 16px 24px;
+    padding: 84px 16px 16px;
+    gap: 24px;
   }
   .editorial-grid {
     grid-template-columns: 1fr;
@@ -1127,7 +1325,10 @@ a {
     border-bottom: var(--border-w) solid var(--border-black);
   }
   .editorial-col {
-    padding: 24px 16px;
+    padding: 20px 16px;
+  }
+  .editorial-body {
+    font-size: 15px;
   }
 }
 
@@ -1159,7 +1360,7 @@ a {
 @media (max-width: 809.98px) {
   .footer-container {
     width: 100%;
-    max-width: 440px;
+    max-width: 100%;
   }
 }
 
@@ -1247,23 +1448,20 @@ a {
 
 @media (max-width: 809.98px) {
   .footer-wrapper {
-    padding: 0 16px 80px;
-    gap: 40px;
+    padding: 0 16px 32px;
+    gap: 28px;
   }
   .footer-contact-links {
     gap: 12px;
     padding-top: 0;
   }
   .footer-middle-bar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(50px, 1fr));
-    gap: 8px 12px;
-    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 12px;
   }
   .footer-middle-link {
-    font-size: 9px;
-  }
-  .footer-middle-link:nth-child(even) {
-    text-align: right;
+    font-size: 11px;
   }
 }

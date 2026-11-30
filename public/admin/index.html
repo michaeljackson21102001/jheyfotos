@@ -2,8 +2,11 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Painel Admin — Portfólio Ultra-HD & Personalização</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.json">
   <link href="/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png" rel="icon">
   <link rel="stylesheet" href="/fonts.css">
   <style>
@@ -13,6 +16,8 @@
       --gray: #767676;
       --light: #f4f4f4;
       --border: #000000;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      -webkit-tap-highlight-color: transparent;
     }
     * { box-sizing: border-box; }
     body {
@@ -23,7 +28,13 @@
       font-family: "Geist", "Inter", sans-serif;
       font-size: 14px;
       -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: none;
     }
+    a, button, input, select, textarea {
+      touch-action: manipulation;
+    }
+
+    /* Top App Header */
     .admin-topbar {
       position: sticky;
       top: 0;
@@ -96,19 +107,26 @@
       color: #fff;
     }
     .btn-sm {
-      padding: 6px 10px;
+      padding: 8px 10px;
       font-size: 11px;
     }
 
     /* Login Modal */
     .login-screen {
       max-width: 440px;
-      margin: 100px auto;
+      margin: 80px auto;
       border: 2px solid #000;
-      padding: 32px;
+      padding: 32px 24px;
       display: flex;
       flex-direction: column;
       gap: 20px;
+      background: #fff;
+    }
+    @media (max-width: 600px) {
+      .login-screen {
+        margin: 24px 16px;
+        padding: 24px 18px;
+      }
     }
     .mono-title {
       font-family: "Geist Mono", monospace;
@@ -129,6 +147,7 @@
       color: #000;
       font-weight: 600;
     }
+    /* 16px font-size prevents iOS Safari auto-zoom on input focus */
     .field input[type="text"],
     .field input[type="password"],
     .field input[type="email"],
@@ -138,16 +157,17 @@
     .field select {
       width: 100%;
       border: 1.5px solid #000;
-      padding: 10px 12px;
+      padding: 12px;
       font-family: "Geist", sans-serif;
-      font-size: 14px;
+      font-size: 16px;
       background: #fff;
       color: #000;
       outline: none;
+      border-radius: 0;
     }
     .field textarea {
       resize: vertical;
-      min-height: 76px;
+      min-height: 84px;
     }
 
     /* Color picker row */
@@ -160,18 +180,19 @@
       background: #fff;
     }
     .color-picker-wrap input[type="color"] {
-      width: 32px;
-      height: 32px;
+      width: 36px;
+      height: 36px;
       border: 1px solid #000;
       padding: 0;
       background: none;
       cursor: pointer;
+      flex-shrink: 0;
     }
     .color-picker-wrap input[type="text"] {
       border: none !important;
       padding: 4px !important;
       font-family: "Geist Mono", monospace !important;
-      font-size: 13px !important;
+      font-size: 14px !important;
       text-transform: uppercase;
     }
 
@@ -180,6 +201,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       padding: 14px 16px;
       border: 1.5px solid #000;
       background: #fafafa;
@@ -203,15 +225,16 @@
       height: 24px;
       accent-color: #000;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     /* Hero Preview Box */
     .hero-live-preview {
       border: 2px solid #000;
-      padding: 24px;
+      padding: 20px;
       background: #fff;
       font-family: "Inter Display", sans-serif;
-      font-size: 28px;
+      font-size: clamp(19px, 4vw, 28px);
       font-weight: 700;
       line-height: 1.15em;
       text-align: justify;
@@ -229,7 +252,7 @@
     /* Section Card inside Editor */
     .settings-section-card {
       border: 2px solid #000;
-      padding: 22px;
+      padding: 20px;
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -239,13 +262,15 @@
       border-bottom: 1.5px solid #000;
       padding-bottom: 10px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
     }
     .settings-section-header h3 {
       margin: 0;
       font-family: "Geist Mono", monospace;
-      font-size: 14px;
+      font-size: 13px;
       text-transform: uppercase;
     }
 
@@ -262,24 +287,22 @@
     .admin-workspace.active {
       display: grid;
     }
-    @media (max-width: 960px) {
-      .admin-workspace {
-        grid-template-columns: 1fr;
-      }
-    }
 
     /* Sidebar Albums List */
     .sidebar-panel {
       border: 2px solid #000;
       display: flex;
       flex-direction: column;
+      background: #fff;
     }
     .panel-header {
-      padding: 16px 20px;
+      padding: 14px 18px;
       border-bottom: 2px solid #000;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       background: #fafafa;
     }
     .panel-header h2 {
@@ -315,8 +338,8 @@
       color: #ccc;
     }
     .album-thumb {
-      width: 44px;
-      height: 56px;
+      width: 48px;
+      height: 60px;
       border: 1.5px solid #000;
       object-fit: cover;
       background: #eee;
@@ -338,19 +361,19 @@
       font-size: 11px;
       color: var(--gray);
       text-transform: uppercase;
-      margin-top: 2px;
+      margin-top: 3px;
     }
     .order-btns {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 4px;
     }
     .order-btn {
       background: transparent;
       border: 1px solid currentColor;
       color: inherit;
-      font-size: 10px;
-      padding: 2px 5px;
+      font-size: 11px;
+      padding: 4px 8px;
       cursor: pointer;
     }
 
@@ -359,6 +382,7 @@
       border: 2px solid #000;
       display: flex;
       flex-direction: column;
+      background: #fff;
     }
     .editor-body {
       padding: 24px;
@@ -376,17 +400,17 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 14px;
     }
-    @media (max-width: 720px) {
-      .form-grid, .form-grid-3 {
-        grid-template-columns: 1fr;
-      }
+
+    /* Back button inside mobile album detail */
+    .mobile-back-to-list-btn {
+      display: none;
     }
 
     /* Ultra-HD Drag & Drop Upload Zone */
     .upload-dropzone {
       border: 2px dashed #000;
       background: #fafafa;
-      padding: 32px 24px;
+      padding: 28px 20px;
       text-align: center;
       cursor: pointer;
       display: flex;
@@ -401,13 +425,13 @@
     }
     .upload-dropzone strong {
       font-family: "Inter Display", sans-serif;
-      font-size: 20px;
+      font-size: 18px;
       text-transform: uppercase;
     }
     .upload-dropzone p {
       margin: 0;
       font-family: "Geist Mono", monospace;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--gray);
       max-width: 600px;
       line-height: 1.5;
@@ -439,8 +463,8 @@
     /* Photos Grid inside Album Editor */
     .admin-photos-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 14px;
     }
     .admin-photo-card {
       border: 2px solid #000;
@@ -499,14 +523,66 @@
     .admin-photo-controls input {
       width: 100%;
       border: 1px solid #ccc;
-      padding: 6px 8px;
-      font-size: 12px;
+      padding: 8px;
+      font-size: 13px;
       font-family: "Geist", sans-serif;
     }
     .admin-photo-actions {
       display: flex;
       justify-content: space-between;
       gap: 6px;
+    }
+
+    /* Native App Bottom Bar for Admin Mobile (< 900px) */
+    .admin-bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(64px + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: #ffffff;
+      border-top: 2px solid #000000;
+      z-index: 950;
+      flex-direction: row;
+      align-items: stretch;
+      justify-content: space-around;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+    }
+    .admin-mob-tab {
+      flex: 1;
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--gray);
+      cursor: pointer;
+      position: relative;
+    }
+    .admin-mob-tab svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+    .admin-mob-tab.active {
+      color: #000000;
+      font-weight: 700;
+    }
+    .admin-mob-tab.active::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 18%;
+      right: 18%;
+      height: 3px;
+      background: #000000;
     }
 
     .toast {
@@ -526,12 +602,72 @@
     .toast.show {
       display: block;
     }
+
+    /* =========================================================
+       MOBILE APP-LIKE ADMIN RESPONSIVENESS (< 900px)
+       ========================================================= */
+    @media (max-width: 900px) {
+      body {
+        padding-bottom: calc(74px + var(--safe-bottom));
+      }
+      .admin-topbar {
+        min-height: 58px;
+        padding: 10px 14px;
+      }
+      .admin-brand span {
+        display: none;
+      }
+      .topbar-actions {
+        display: none; /* Replaced by the thumb-friendly bottom app bar on mobile */
+      }
+      .admin-bottom-nav.visible {
+        display: flex;
+      }
+      .admin-workspace {
+        grid-template-columns: 1fr;
+        padding: 12px 12px 40px;
+        gap: 16px;
+      }
+      /* Master-detail pattern on mobile: show either the album list OR the editor! */
+      .admin-workspace.mob-view-list .editor-panel {
+        display: none;
+      }
+      .admin-workspace.mob-view-editor .sidebar-panel {
+        display: none;
+      }
+      .album-list {
+        max-height: none;
+      }
+      .mobile-back-to-list-btn {
+        display: inline-flex;
+      }
+      .editor-body {
+        padding: 16px 14px;
+        gap: 20px;
+      }
+      .settings-section-card {
+        padding: 16px 14px;
+      }
+      .form-grid, .form-grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .admin-photos-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .toast {
+        bottom: calc(74px + var(--safe-bottom));
+        left: 12px;
+        right: 12px;
+        text-align: center;
+      }
+    }
   </style>
 </head>
 <body>
   <header class="admin-topbar">
     <div class="admin-brand">
-      <strong>STUDIO ADMIN — PORTFOLIO & CUSTOMIZATION</strong>
+      <strong>STUDIO ADMIN — PORTFOLIO MANAGER</strong>
       <span>ÁLBUNS 4K WEBP · PERSONALIZAÇÃO DE CORES, FRASES DO TOPO, WHATSAPP & SUPABASE</span>
     </div>
     <div class="topbar-actions">
@@ -552,13 +688,13 @@
         <label>SENHA DE ADMINISTRADOR</label>
         <input type="password" id="login-password" value="" placeholder="Digite sua senha..." autocomplete="current-password" required>
       </div>
-      <button type="submit" class="btn btn-primary">ACESSAR PAINEL &rarr;</button>
+      <button type="submit" class="btn btn-primary" style="padding:14px">ACESSAR PAINEL &rarr;</button>
       <p id="login-error" style="color:#dc2626;font-family:'Geist Mono',monospace;font-size:12px;margin:0;display:none"></p>
     </form>
   </div>
 
   <!-- Admin Workspace -->
-  <div class="admin-workspace" id="admin-workspace">
+  <div class="admin-workspace mob-view-editor" id="admin-workspace">
     <!-- Left Sidebar: Albums -->
     <aside class="sidebar-panel">
       <div class="panel-header">
@@ -573,6 +709,30 @@
       <!-- Populated dynamically by admin.js -->
     </section>
   </div>
+
+  <!-- Native App-Like Bottom Bar for Admin Mobile (< 900px) -->
+  <nav class="admin-bottom-nav" id="admin-bottom-nav" aria-label="Menu Admin Mobile">
+    <button type="button" class="admin-mob-tab active" id="mob-admin-albums">
+      <svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z"/></svg>
+      <span>ÁLBUNS</span>
+    </button>
+    <button type="button" class="admin-mob-tab" id="mob-admin-upload">
+      <svg viewBox="0 0 24 24"><path d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/></svg>
+      <span>FOTOS</span>
+    </button>
+    <button type="button" class="admin-mob-tab" id="mob-admin-customize">
+      <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+      <span> VISUAL</span>
+    </button>
+    <button type="button" class="admin-mob-tab" id="mob-admin-supabase">
+      <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
+      <span>SUPABASE</span>
+    </button>
+    <a href="/" target="_blank" class="admin-mob-tab">
+      <svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
+      <span>VER SITE</span>
+    </a>
+  </nav>
 
   <div class="toast" id="admin-toast"></div>
 
