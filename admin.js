@@ -168,16 +168,28 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     // Direct upload to Supabase Storage from browser (Cloudflare Pages compatible)
     const sb = getBrowserSbConfig();
     const cleanAlbum = slugify(albumId);
-    const filename = variant === 'orig' ? `${photoId}${ext}` : `${photoId}_${variant}${ext}`;
+    const filename = (variant === 'orig' || variant === 'audio') ? `${photoId}${ext}` : `${photoId}_${variant}${ext}`;
     const objectPath = `${cleanAlbum}/${filename}`;
     const uploadUrl = `${sb.url}/storage/v1/object/${sb.bucket}/${objectPath}`;
+
+    const mimeMap = {
+      '.webp': 'image/webp',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.avif': 'image/avif',
+      '.mp3': 'audio/mpeg',
+      '.m4a': 'audio/mp4',
+      '.ogg': 'audio/ogg',
+      '.wav': 'audio/wav'
+    };
 
     const sbRes = await fetch(uploadUrl, {
       method: 'POST',
       headers: {
         'apikey': sb.key,
         'Authorization': `Bearer ${sb.key}`,
-        'Content-Type': blob.type || 'image/webp',
+        'Content-Type': blob.type || mimeMap[ext] || 'application/octet-stream',
         'x-upsert': 'true',
         'Cache-Control': 'max-age=31536000'
       },
@@ -262,7 +274,8 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         ...data.settings,
         ...rawBody,
         theme: { ...(data.settings.theme || {}), ...(rawBody.theme || {}) },
-        whatsapp: { ...(data.settings.whatsapp || {}), ...(rawBody.whatsapp || {}) }
+        whatsapp: { ...(data.settings.whatsapp || {}), ...(rawBody.whatsapp || {}) },
+        audio: { ...(data.settings.audio || {}), ...(rawBody.audio || {}) }
       };
       await sbWritePortfolio(data);
       return { ok: true, settings: data.settings };
@@ -285,7 +298,8 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         location: rawBody.location || '',
         description: rawBody.description || '',
         cover: { src: '', srcset: '', width: 3000, height: 4000, position: 'center' },
-        photos: []
+        photos: [],
+        tracks: []
       };
       data.albums.unshift(newAlbum);
       await sbWritePortfolio(data);
@@ -389,20 +403,40 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     renderEditor();
   }
 
-  // Render Left Sidebar of Albums
+  // Persist Album Order after Drag & Drop or Arrows
+  async function persistAlbumOrder(fromIndex, toIndex) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= state.albums.length || toIndex >= state.albums.length) {
+      return;
+    }
+    const arr = [...state.albums];
+    const [moved] = arr.splice(fromIndex, 1);
+    arr.splice(toIndex, 0, moved);
+    state.albums = arr;
+    renderSidebar();
+    try {
+      await apiFetch('/api/albums/reorder', { method: 'PUT', body: { orderedIds: arr.map((a) => a.id) } });
+      showToast('Ordem dos álbuns atualizada!');
+    } catch (err) {
+      showToast(`Erro ao salvar ordem: ${err.message}`);
+    }
+  }
+
+  // Render Left Sidebar of Albums (With Desktop + Mobile Drag and Drop!)
   function renderSidebar() {
     syncTopbarTabs();
     albumsCountEl.textContent = state.albums.length;
     albumListEl.innerHTML = state.albums.map((album, idx) => {
       const coverSrc = (album.cover && album.cover.src) || (album.photos && album.photos[0] && album.photos[0].src) || '/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png';
       const count = Array.isArray(album.photos) ? album.photos.length : 0;
+      const tracksCount = Array.isArray(album.tracks) ? album.tracks.length : 0;
       const isSelected = state.mode === 'album' && state.selectedAlbumId === album.id;
       return `
-        <div class="album-list-item ${isSelected ? 'selected' : ''}" data-select-album="${esc(album.id)}">
-          <img src="${esc(coverSrc)}" alt="" class="album-thumb">
+        <div class="album-list-item ${isSelected ? 'selected' : ''}" draggable="true" data-album-index="${idx}" data-select-album="${esc(album.id)}">
+          <div class="drag-handle" title="Arraste para reordenar" aria-label="Arraste para reordenar">⠿</div>
+          <img src="${esc(coverSrc)}" alt="" class="album-thumb" draggable="false">
           <div class="album-item-info">
             <div class="album-item-title">${esc(album.title)}</div>
-            <div class="album-item-meta">${esc(album.category || 'Photography')} · [${count} FOTOS]</div>
+            <div class="album-item-meta">${esc(album.category || 'Photography')} · [${count} FOTOS]${tracksCount > 0 ? ` · ♫ ${tracksCount}` : ''}</div>
           </div>
           <div class="order-btns">
             <button type="button" class="order-btn" data-move-up="${idx}" title="Mover para cima">&uarr;</button>
@@ -412,9 +446,20 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       `;
     }).join('');
 
-    albumListEl.querySelectorAll('[data-select-album]').forEach((item) => {
+    let dragSrcIndex = null;
+
+    function clearDragMarkers() {
+      albumListEl.querySelectorAll('.album-list-item').forEach((el) => {
+        el.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom');
+      });
+    }
+
+    albumListEl.querySelectorAll('.album-list-item').forEach((item) => {
+      const idx = Number(item.getAttribute('data-album-index'));
+
+      // Select album on click
       item.addEventListener('click', (e) => {
-        if (e.target.closest('.order-btn')) return;
+        if (e.target.closest('.order-btn') || e.target.closest('.drag-handle')) return;
         state.mode = 'album';
         state.selectedAlbumId = item.getAttribute('data-select-album');
         setMobileView('editor');
@@ -422,6 +467,93 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         renderEditor();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
+
+      // Desktop HTML5 Drag & Drop
+      item.addEventListener('dragstart', (e) => {
+        dragSrcIndex = idx;
+        item.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', String(idx)); } catch (err) {}
+      });
+
+      item.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (dragSrcIndex === null || dragSrcIndex === idx) return;
+        e.dataTransfer.dropEffect = 'move';
+        const rect = item.getBoundingClientRect();
+        const isTopHalf = (e.clientY - rect.top) < (rect.height / 2);
+        item.classList.toggle('drag-over-top', isTopHalf);
+        item.classList.toggle('drag-over-bottom', !isTopHalf);
+      });
+
+      item.addEventListener('dragleave', () => {
+        item.classList.remove('drag-over-top', 'drag-over-bottom');
+      });
+
+      item.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        if (dragSrcIndex === null || dragSrcIndex === idx) {
+          clearDragMarkers();
+          return;
+        }
+        const rect = item.getBoundingClientRect();
+        const isTopHalf = (e.clientY - rect.top) < (rect.height / 2);
+        let targetIdx = isTopHalf ? idx : idx + 1;
+        if (dragSrcIndex < targetIdx) targetIdx -= 1;
+        const from = dragSrcIndex;
+        dragSrcIndex = null;
+        clearDragMarkers();
+        await persistAlbumOrder(from, targetIdx);
+      });
+
+      item.addEventListener('dragend', () => {
+        dragSrcIndex = null;
+        clearDragMarkers();
+      });
+
+      // Mobile Touch Drag & Drop on the grip handle (⠿)
+      const handle = item.querySelector('.drag-handle');
+      if (handle) {
+        let touchDragging = false;
+        let touchTargetIdx = idx;
+
+        handle.addEventListener('touchstart', (e) => {
+          e.stopPropagation();
+          touchDragging = true;
+          touchTargetIdx = idx;
+          item.classList.add('dragging');
+        }, { passive: true });
+
+        handle.addEventListener('touchmove', (e) => {
+          if (!touchDragging || !e.touches[0]) return;
+          e.preventDefault();
+          const touchY = e.touches[0].clientY;
+          const items = Array.from(albumListEl.querySelectorAll('.album-list-item'));
+          items.forEach((el) => el.classList.remove('drag-over-top', 'drag-over-bottom'));
+
+          for (let i = 0; i < items.length; i++) {
+            const rect = items[i].getBoundingClientRect();
+            if (touchY >= rect.top && touchY <= rect.bottom) {
+              const isTop = (touchY - rect.top) < (rect.height / 2);
+              if (i !== idx) {
+                items[i].classList.add(isTop ? 'drag-over-top' : 'drag-over-bottom');
+              }
+              touchTargetIdx = isTop ? i : i + 1;
+              if (idx < touchTargetIdx) touchTargetIdx -= 1;
+              break;
+            }
+          }
+        }, { passive: false });
+
+        handle.addEventListener('touchend', async () => {
+          if (!touchDragging) return;
+          touchDragging = false;
+          clearDragMarkers();
+          if (touchTargetIdx !== idx) {
+            await persistAlbumOrder(idx, touchTargetIdx);
+          }
+        });
+      }
     });
 
     albumListEl.querySelectorAll('[data-move-up]').forEach((btn) => {
@@ -429,12 +561,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         e.stopPropagation();
         const idx = Number(btn.getAttribute('data-move-up'));
         if (idx <= 0) return;
-        const arr = [...state.albums];
-        [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
-        state.albums = arr;
-        renderSidebar();
-        await apiFetch('/api/albums/reorder', { method: 'PUT', body: { orderedIds: arr.map((a) => a.id) } });
-        showToast('Ordem dos álbuns atualizada');
+        await persistAlbumOrder(idx, idx - 1);
       });
     });
 
@@ -443,12 +570,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         e.stopPropagation();
         const idx = Number(btn.getAttribute('data-move-down'));
         if (idx >= state.albums.length - 1) return;
-        const arr = [...state.albums];
-        [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
-        state.albums = arr;
-        renderSidebar();
-        await apiFetch('/api/albums/reorder', { method: 'PUT', body: { orderedIds: arr.map((a) => a.id) } });
-        showToast('Ordem dos álbuns atualizada');
+        await persistAlbumOrder(idx, idx + 1);
       });
     });
   }
@@ -600,6 +722,85 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     }, 400);
   }
 
+  // Upload MP3 / Audio files for an album respecting maxTracksPerAlbum limit
+  async function handleAudioFilesUpload(files, album) {
+    const audioFiles = Array.from(files).filter((f) => {
+      const name = (f.name || '').toLowerCase();
+      return f.type.startsWith('audio/') || name.endsWith('.mp3') || name.endsWith('.m4a') || name.endsWith('.ogg') || name.endsWith('.wav');
+    });
+    if (!audioFiles.length) {
+      showToast('Selecione arquivos de áudio válidos (.mp3, .m4a, .ogg, .wav)');
+      return;
+    }
+
+    const audioCfg = state.settings.audio || {};
+    const maxTracks = Math.max(1, Number(audioCfg.maxTracksPerAlbum) || 3);
+    const existingTracks = Array.isArray(album.tracks) ? [...album.tracks] : [];
+    const remainingSlots = maxTracks - existingTracks.length;
+
+    if (remainingSlots <= 0) {
+      showToast(`Limite de ${maxTracks} música(s) por álbum atingido! Aumente o limite X acima para adicionar mais.`);
+      return;
+    }
+
+    const toUpload = audioFiles.slice(0, remainingSlots);
+    if (audioFiles.length > remainingSlots) {
+      showToast(`Apenas ${remainingSlots} música(s) serão enviadas (limite atual: ${maxTracks} por álbum).`);
+    }
+
+    const progressBox = document.getElementById('audio-progress-box');
+    const progressText = document.getElementById('audio-progress-text');
+    const progressFill = document.getElementById('audio-progress-fill');
+    if (progressBox) progressBox.classList.add('active');
+
+    const addedTracks = [];
+    for (let i = 0; i < toUpload.length; i++) {
+      const file = toUpload[i];
+      if (progressFill) progressFill.style.width = `${Math.round((i / toUpload.length) * 100)}%`;
+      if (progressText) progressText.textContent = `ENVIANDO MÚSICA (${i + 1}/${toUpload.length}): ${file.name}...`;
+
+      try {
+        const extMatch = file.name.match(/\.[a-zA-Z0-9]+$/);
+        const ext = extMatch ? extMatch[0].toLowerCase() : '.mp3';
+        const trackId = `trk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+
+        const res = await uploadPhotoBlob(album.id, trackId, 'audio', ext, file);
+        if (!res.ok) throw new Error(res.error || 'Falha no upload do áudio');
+
+        addedTracks.push({
+          id: trackId,
+          title: cleanTitle || `Faixa ${existingTracks.length + addedTracks.length + 1}`,
+          src: res.url,
+          size: file.size
+        });
+      } catch (err) {
+        console.error('Audio upload error:', err);
+        showToast(`Erro ao subir ${file.name}: ${err.message}`);
+      }
+    }
+
+    if (progressFill) progressFill.style.width = '100%';
+    if (progressText) progressText.textContent = 'SALVANDO TRILHA SONORA NO ÁLBUM...';
+
+    if (addedTracks.length > 0) {
+      const updatedTracks = [...existingTracks, ...addedTracks];
+      const updated = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}`, {
+        method: 'PUT',
+        body: { tracks: updatedTracks }
+      });
+      const idx = state.albums.findIndex((a) => a.id === album.id);
+      if (idx !== -1) state.albums[idx] = updated.album;
+      showToast(`${addedTracks.length} música(s) MP3 adicionada(s) ao álbum!`);
+    }
+
+    setTimeout(() => {
+      if (progressBox) progressBox.classList.remove('active');
+      renderSidebar();
+      renderEditor();
+    }, 350);
+  }
+
   // Parse Hero Markup string for live preview inside Admin
   function parseHeroMarkupPreview(markup) {
     const tokenRegex = /(\{[^{}]+\}|\*[^*]+\*)/g;
@@ -643,6 +844,9 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     }
 
     const photos = Array.isArray(album.photos) ? album.photos : [];
+    const tracks = Array.isArray(album.tracks) ? album.tracks : [];
+    const audioCfg = state.settings.audio || {};
+    const maxTracks = Math.max(1, Number(audioCfg.maxTracksPerAlbum) || 3);
     const coverSrc = (album.cover && album.cover.src) || '';
     const sbActive = state.supabaseConfig && state.supabaseConfig.enabled;
 
@@ -731,8 +935,58 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
           </div>
         </div>
 
+        <hr style="border:0;border-top:2px solid #000;width:100%;margin:4px 0">
+
+        <!-- Album Soundtrack (MP3) Upload & Manager -->
+        <div class="audio-section-box">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+            <span class="mono-title">▪ 3. TRILHA SONORA DO ÁLBUM (MÚSICAS MP3) [${tracks.length} / ${maxTracks}]</span>
+            <div class="audio-limit-pill">
+              <span>LIMITE POR ÁLBUM (X):</span>
+              <input type="number" id="inline-max-tracks" min="1" max="30" value="${maxTracks}">
+              <button type="button" class="btn btn-sm" id="btn-save-max-tracks">OK</button>
+            </div>
+          </div>
+
+          <label class="upload-dropzone" id="audio-dropzone" style="padding:20px 14px;${tracks.length >= maxTracks ? 'opacity:0.55;pointer-events:none' : ''}">
+            <input type="file" id="audio-file-input" multiple accept="audio/mpeg,.mp3,audio/*" style="display:none" ${tracks.length >= maxTracks ? 'disabled' : ''}>
+            <strong style="font-size:15px">♫ ${tracks.length >= maxTracks ? `LIMITE DE ${maxTracks} MÚSICA(S) ATINGIDO` : '[+] SUBIR MÚSICA(S) MP3 PARA ESTE ÁLBUM'}</strong>
+            <p>
+              ${tracks.length >= maxTracks
+                ? `Aumente o número X acima (atualmente ${maxTracks}) ou remova uma faixa para enviar outra.`
+                : `Quando o cliente abrir este álbum, a música começará tocando baixinho com player de Pause, Stop e Volume. Restam ${maxTracks - tracks.length} vaga(s).`}
+            </p>
+          </label>
+
+          <div class="upload-progress-box" id="audio-progress-box">
+            <span class="mono-title" id="audio-progress-text">ENVIANDO ÁUDIO...</span>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" id="audio-progress-fill"></div>
+            </div>
+          </div>
+
+          ${tracks.length > 0 ? `
+            <div class="audio-track-list">
+              ${tracks.map((trk, tIdx) => `
+                <div class="audio-track-row">
+                  <span class="mono-title">[${String(tIdx + 1).padStart(2, '0')}]</span>
+                  <input type="text" value="${esc(trk.title || 'Faixa')}" data-track-title="${esc(trk.id)}" placeholder="Nome da música">
+                  <audio controls preload="none" src="${esc(trk.src)}"></audio>
+                  <div style="display:flex;gap:4px">
+                    <button type="button" class="btn btn-sm" data-track-up="${tIdx}" title="Subir faixa">&uarr;</button>
+                    <button type="button" class="btn btn-sm" data-track-down="${tIdx}" title="Descer faixa">&darr;</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-del-track="${esc(trk.id)}" title="Remover música">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <hr style="border:0;border-top:2px solid #000;width:100%;margin:4px 0">
+
         <div style="display:flex;flex-direction:column;gap:14px">
-          <span class="mono-title">▪ 3. FOTOS DO ÁLBUM [${photos.length}] (CLIQUE EM "DEFINIR CAPA" PARA ESCOLHER A CAPA DA HOME)</span>
+          <span class="mono-title">▪ 4. FOTOS DO ÁLBUM [${photos.length}] (CLIQUE EM "DEFINIR CAPA" PARA ESCOLHER A CAPA DA HOME)</span>
           <div class="admin-photos-grid">
             ${photos.map((photo, index) => {
               const isCover = coverSrc === photo.src;
@@ -826,6 +1080,101 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       if (e.dataTransfer.files && e.dataTransfer.files.length) handleFilesUpload(e.dataTransfer.files, album);
     });
 
+    // Audio MP3 handlers
+    const btnSaveMaxTracks = document.getElementById('btn-save-max-tracks');
+    const inlineMaxTracks = document.getElementById('inline-max-tracks');
+    if (btnSaveMaxTracks && inlineMaxTracks) {
+      btnSaveMaxTracks.addEventListener('click', async () => {
+        const val = Math.max(1, Math.min(30, Number(inlineMaxTracks.value) || 3));
+        const res = await apiFetch('/api/settings', {
+          method: 'PUT',
+          body: { audio: { ...(state.settings.audio || {}), maxTracksPerAlbum: val } }
+        });
+        state.settings = res.settings;
+        renderEditor();
+        showToast(`Limite de músicas por álbum definido para ${val}!`);
+      });
+    }
+
+    const audioDropzone = document.getElementById('audio-dropzone');
+    const audioFileInput = document.getElementById('audio-file-input');
+    if (audioFileInput && audioDropzone) {
+      audioFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length) handleAudioFilesUpload(e.target.files, album);
+      });
+      audioDropzone.addEventListener('dragover', (e) => { e.preventDefault(); audioDropzone.classList.add('dragover'); });
+      audioDropzone.addEventListener('dragleave', () => audioDropzone.classList.remove('dragover'));
+      audioDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        audioDropzone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files.length) handleAudioFilesUpload(e.dataTransfer.files, album);
+      });
+    }
+
+    editorPanel.querySelectorAll('[data-track-title]').forEach((inp) => {
+      inp.addEventListener('change', async () => {
+        const trackId = inp.getAttribute('data-track-title');
+        const nextTracks = (album.tracks || []).map((t) => t.id === trackId ? { ...t, title: inp.value.trim() || t.title } : t);
+        const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}`, {
+          method: 'PUT',
+          body: { tracks: nextTracks }
+        });
+        const idx = state.albums.findIndex((a) => a.id === album.id);
+        if (idx !== -1) state.albums[idx] = res.album;
+        showToast('Nome da música atualizado!');
+      });
+    });
+
+    editorPanel.querySelectorAll('[data-track-up]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const tIdx = Number(btn.getAttribute('data-track-up'));
+        const nextTracks = [...(album.tracks || [])];
+        if (tIdx <= 0) return;
+        [nextTracks[tIdx - 1], nextTracks[tIdx]] = [nextTracks[tIdx], nextTracks[tIdx - 1]];
+        const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}`, {
+          method: 'PUT',
+          body: { tracks: nextTracks }
+        });
+        const idx = state.albums.findIndex((a) => a.id === album.id);
+        if (idx !== -1) state.albums[idx] = res.album;
+        renderEditor();
+        showToast('Ordem da trilha sonora atualizada');
+      });
+    });
+
+    editorPanel.querySelectorAll('[data-track-down]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const tIdx = Number(btn.getAttribute('data-track-down'));
+        const nextTracks = [...(album.tracks || [])];
+        if (tIdx >= nextTracks.length - 1) return;
+        [nextTracks[tIdx], nextTracks[tIdx + 1]] = [nextTracks[tIdx + 1], nextTracks[tIdx]];
+        const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}`, {
+          method: 'PUT',
+          body: { tracks: nextTracks }
+        });
+        const idx = state.albums.findIndex((a) => a.id === album.id);
+        if (idx !== -1) state.albums[idx] = res.album;
+        renderEditor();
+        showToast('Ordem da trilha sonora atualizada');
+      });
+    });
+
+    editorPanel.querySelectorAll('[data-del-track]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const trackId = btn.getAttribute('data-del-track');
+        const nextTracks = (album.tracks || []).filter((t) => t.id !== trackId);
+        const res = await apiFetch(`/api/albums/${encodeURIComponent(album.id)}`, {
+          method: 'PUT',
+          body: { tracks: nextTracks }
+        });
+        const idx = state.albums.findIndex((a) => a.id === album.id);
+        if (idx !== -1) state.albums[idx] = res.album;
+        renderSidebar();
+        renderEditor();
+        showToast('Música removida do álbum');
+      });
+    });
+
     editorPanel.querySelectorAll('[data-caption-id]').forEach((inp) => {
       inp.addEventListener('change', async () => {
         const photoId = inp.getAttribute('data-caption-id');
@@ -874,6 +1223,9 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     const s = state.settings || {};
     const t = s.theme || {};
     const wa = s.whatsapp || {};
+    const audio = s.audio || {};
+    const audioMaxTracks = Math.max(1, Number(audio.maxTracksPerAlbum) || 3);
+    const audioVolPct = Math.round((audio.defaultVolume !== undefined ? Number(audio.defaultVolume) : 0.25) * 100);
 
     const defaultMarkup = "{I’M} {MILLENA}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.";
     const currentMarkup = s.heroMarkup || defaultMarkup;
@@ -1064,10 +1416,40 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
             </div>
           </div>
 
-          <!-- SECTION D: IDENTIDADE, LOGO, BIO E REDES SOCIAIS -->
+          <!-- SECTION D: TRILHA SONORA / MÚSICAS MP3 NOS ÁLBUNS -->
           <div class="settings-section-card">
             <div class="settings-section-header">
-              <h3>▪ 4. IDENTIDADE DO ARTISTA, BIOGRAFIA (ABOUT) & REDES SOCIAIS</h3>
+              <h3>▪ 4. TRILHA SONORA DOS ÁLBUNS (MÚSICAS MP3 & VOLUME)</h3>
+            </div>
+
+            <div class="switch-box">
+              <div class="switch-label">
+                <strong>TOCAR AUTOMATICAMENTE AO ABRIR O ÁLBUM</strong>
+                <span>Quando ativado, a música do álbum começa tocando baixinho assim que o cliente abre o álbum.</span>
+              </div>
+              <input type="checkbox" class="toggle-input" name="audioAutoplay" ${audio.autoplay !== false ? 'checked' : ''}>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label>NÚMERO MÁXIMO DE MÚSICAS POR ÁLBUM (X)</label>
+                <input type="number" name="audioMaxTracks" min="1" max="30" value="${audioMaxTracks}" required>
+              </div>
+              <div class="field">
+                <label>VOLUME INICIAL AO ABRIR O ÁLBUM (<span id="audio-vol-label">${audioVolPct}%</span>)</label>
+                <div style="display:flex;align-items:center;gap:12px;border:1.5px solid #000;padding:11px 12px;background:#fff">
+                  <span style="font-family:'Geist Mono',monospace;font-size:11px">BAIXO</span>
+                  <input type="range" name="audioDefaultVolume" id="audio-vol-range" min="5" max="100" value="${audioVolPct}" style="flex:1;accent-color:#000">
+                  <span style="font-family:'Geist Mono',monospace;font-size:11px">ALTO</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION E: IDENTIDADE, LOGO, BIO E REDES SOCIAIS -->
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ 5. IDENTIDADE DO ARTISTA, BIOGRAFIA (ABOUT) & REDES SOCIAIS</h3>
             </div>
 
             <div class="form-grid">
@@ -1212,6 +1594,14 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     alignSelect.addEventListener('change', updateHeroLivePreviewColors);
     updateHeroLivePreviewColors();
 
+    const audioVolRange = document.getElementById('audio-vol-range');
+    const audioVolLabel = document.getElementById('audio-vol-label');
+    if (audioVolRange && audioVolLabel) {
+      audioVolRange.addEventListener('input', () => {
+        audioVolLabel.textContent = `${audioVolRange.value}%`;
+      });
+    }
+
     // Form Submit Handler
     const form = document.getElementById('full-customize-form');
     async function saveAllSettings(e) {
@@ -1254,6 +1644,11 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
           showInNav: form.querySelector('[name="waShowInNav"]').checked,
           showInFooter: true,
           floatingStyle: fd.get('waFloatingStyle') || 'brutalist'
+        },
+        audio: {
+          maxTracksPerAlbum: Math.max(1, Math.min(30, Number(fd.get('audioMaxTracks')) || 3)),
+          defaultVolume: Math.max(0.05, Math.min(1, (Number(fd.get('audioDefaultVolume')) || 25) / 100)),
+          autoplay: form.querySelector('[name="audioAutoplay"]').checked
         }
       };
 

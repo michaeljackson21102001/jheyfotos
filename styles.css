@@ -1465,3 +1465,195 @@ a, button {
     font-size: 11px;
   }
 }
+
+/* =========================================================
+   ALBUM SOUNDTRACK AUDIO PLAYER DISPLAY (Play/Pause/Stop/Volume)
+   ========================================================= */
+.album-audio-player {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  width: min(390px, calc(100vw - 48px));
+  background: var(--bg);
+  color: var(--fg);
+  border: var(--border-w) solid var(--border-black);
+  box-shadow: 4px 4px 0 var(--border-black);
+  z-index: 960;
+  padding: 12px 14px;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.album-audio-player.visible {
+  display: flex;
+  animation: slideUpAudio 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideUpAudio {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.audio-player-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.audio-eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.audio-eq span {
+  display: block;
+  width: 3px;
+  height: 5px;
+  background: var(--fg);
+  transition: height 0.2s ease;
+}
+
+.audio-eq.playing span:nth-child(1) { animation: eqBar 0.7s infinite alternate; }
+.audio-eq.playing span:nth-child(2) { animation: eqBar 0.55s 0.2s infinite alternate; }
+.audio-eq.playing span:nth-child(3) { animation: eqBar 0.8s 0.1s infinite alternate; }
+
+@keyframes eqBar {
+  0% { height: 4px; }
+  100% { height: 16px; }
+}
+
+.audio-track-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.audio-track-title {
+  font-family: "Geist Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audio-track-time {
+  font-family: "Geist Mono", monospace;
+  font-size: 10px;
+  color: var(--gray-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.audio-progress-wrap {
+  width: 100%;
+  height: 7px;
+  border: 1px solid var(--border-black);
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.audio-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+
+.audio-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.audio-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ap-btn {
+  font-family: "Geist Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1.5px solid var(--border-black);
+  padding: 5px 9px;
+  cursor: pointer;
+  line-height: 1;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ap-btn:hover, .ap-btn:active, .ap-btn-main.is-playing {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.audio-volume-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ap-vol-icon {
+  background: none;
+  border: none;
+  padding: 2px;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.ap-vol-slider {
+  width: 68px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ap-vol-pct {
+  font-family: "Geist Mono", monospace;
+  font-size: 10px;
+  color: var(--gray-text);
+  min-width: 28px;
+  text-align: right;
+}
+
+@media (max-width: 809.98px) {
+  .album-audio-player {
+    left: 0;
+    right: 0;
+    bottom: calc(62px + var(--safe-bottom));
+    width: 100%;
+    max-width: 100%;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  body.has-audio-player .page-shell {
+    padding-bottom: calc(168px + var(--safe-bottom));
+  }
+  body.has-audio-player .whatsapp-fab {
+    bottom: calc(168px + var(--safe-bottom));
+  }
+  .ap-vol-slider {
+    width: 60px;
+  }
+}

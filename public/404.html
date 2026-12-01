@@ -154,6 +154,36 @@
     </a>
   </nav>
 
+  <!-- Album Soundtrack Audio Player Display (Play/Pause, Stop, Volume, Prev/Next) -->
+  <div class="album-audio-player" id="album-audio-player" aria-label="Player de Áudio do Álbum">
+    <audio id="album-audio-el" preload="auto"></audio>
+    <div class="audio-player-top">
+      <div class="audio-eq" id="audio-eq" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="audio-track-meta">
+        <span class="audio-track-title" id="audio-track-title">TRILHA SONORA</span>
+        <span class="audio-track-time" id="audio-track-time">00:00 / 00:00</span>
+      </div>
+    </div>
+    <div class="audio-progress-wrap" id="audio-progress-wrap" title="Clique para avançar/voltar">
+      <div class="audio-progress-fill" id="audio-progress-fill"></div>
+    </div>
+    <div class="audio-controls-row">
+      <div class="audio-btn-group">
+        <button type="button" class="ap-btn" id="ap-prev-btn" title="Música anterior" aria-label="Música anterior">&laquo;</button>
+        <button type="button" class="ap-btn ap-btn-main" id="ap-play-btn" title="Tocar / Pausar" aria-label="Tocar ou Pausar">❚❚ PAUSE</button>
+        <button type="button" class="ap-btn" id="ap-stop-btn" title="Parar música" aria-label="Parar">■ STOP</button>
+        <button type="button" class="ap-btn" id="ap-next-btn" title="Próxima música" aria-label="Próxima música">&raquo;</button>
+      </div>
+      <div class="audio-volume-group">
+        <button type="button" class="ap-vol-icon" id="ap-mute-btn" title="Mutar / Desmutar" aria-label="Mutar">🔊</button>
+        <input type="range" class="ap-vol-slider" id="ap-vol-slider" min="0" max="100" value="25" aria-label="Volume">
+        <span class="ap-vol-pct" id="ap-vol-pct">25%</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Configurable Direct WhatsApp Floating Button -->
   <a href="#" target="_blank" rel="noopener" class="whatsapp-fab" id="whatsapp-fab" aria-label="Conversar no WhatsApp">
     <svg viewBox="0 0 24 24" aria-hidden="true">

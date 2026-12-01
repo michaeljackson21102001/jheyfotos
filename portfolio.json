@@ -561,6 +561,11 @@
       "Tour Documentation",
       "Editorial & Portraits",
       "Poster & Visual Design"
-    ]
+    ],
+    "audio": {
+      "maxTracksPerAlbum": 3,
+      "defaultVolume": 0.25,
+      "autoplay": true
+    }
   }
 }

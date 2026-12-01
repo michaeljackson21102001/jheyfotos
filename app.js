@@ -186,6 +186,7 @@
     const height = cover.height || 4000;
     const pos = cover.position || 'center';
     const photoCount = Array.isArray(album.photos) ? album.photos.length : 1;
+    const hasAudio = Array.isArray(album.tracks) && album.tracks.length > 0;
 
     return `
       <article class="work-card" data-album-slug="${esc(album.slug)}" role="link" tabindex="0">
@@ -201,7 +202,7 @@
               alt="${esc(album.title)}"
               style="object-position: ${esc(pos)}"
             >
-            <span class="album-photo-count-badge">[${photoCount} ${photoCount === 1 ? 'PHOTO' : 'PHOTOS'}]</span>
+            <span class="album-photo-count-badge">${hasAudio ? '♫ · ' : ''}[${photoCount} ${photoCount === 1 ? 'PHOTO' : 'PHOTOS'}]</span>
           </figure>
         </a>
         <div class="work-card-body">
@@ -279,6 +280,7 @@
     const album = state.albums[albumIdx];
 
     if (!album) {
+      stopAndHideAudioPlayer();
       appRoot.innerHTML = `
         <div class="editorial-page">
           <p class="mono-label">404 / NOT FOUND</p>
@@ -288,6 +290,9 @@
       `;
       return;
     }
+
+    // Start or keep playing this album's MP3 soundtrack
+    loadAlbumSoundtrack(album);
 
     const photos = Array.isArray(album.photos) && album.photos.length > 0
       ? album.photos
@@ -367,6 +372,7 @@
       </div>
     `;
 
+    // Bind Grid Column Switcher (keeps music playing without restarting!)
     appRoot.querySelectorAll('[data-cols]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.albumGridCols = Number(btn.getAttribute('data-cols')) || 2;
@@ -612,6 +618,249 @@
   });
 
   // =========================================================
+  // ALBUM SOUNDTRACK AUDIO PLAYER (Play/Pause, Stop, Volume, Autoplay)
+  // =========================================================
+  const audioPlayerEl = document.getElementById('album-audio-player');
+  const audioTag = document.getElementById('album-audio-el');
+  const audioEq = document.getElementById('audio-eq');
+  const audioTitleEl = document.getElementById('audio-track-title');
+  const audioTimeEl = document.getElementById('audio-track-time');
+  const audioProgressWrap = document.getElementById('audio-progress-wrap');
+  const audioProgressFill = document.getElementById('audio-progress-fill');
+  const apPlayBtn = document.getElementById('ap-play-btn');
+  const apStopBtn = document.getElementById('ap-stop-btn');
+  const apPrevBtn = document.getElementById('ap-prev-btn');
+  const apNextBtn = document.getElementById('ap-next-btn');
+  const apMuteBtn = document.getElementById('ap-mute-btn');
+  const apVolSlider = document.getElementById('ap-vol-slider');
+  const apVolPct = document.getElementById('ap-vol-pct');
+
+  let audioState = {
+    albumId: null,
+    tracks: [],
+    index: 0,
+    volume: 0.25,
+    lastVolume: 0.25,
+    userStopped: false,
+    waitingForGesture: false
+  };
+
+  function fmtAudioTime(sec) {
+    if (!sec || !isFinite(sec)) return '00:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function syncAudioUI() {
+    if (!audioPlayerEl || !audioTag) return;
+    const isPlaying = !audioTag.paused && !audioTag.ended;
+    if (audioEq) audioEq.classList.toggle('playing', isPlaying);
+    if (apPlayBtn) {
+      apPlayBtn.textContent = isPlaying ? '❚❚ PAUSE' : '▶ PLAY';
+      apPlayBtn.classList.toggle('is-playing', isPlaying);
+    }
+    const track = audioState.tracks[audioState.index];
+    const total = audioState.tracks.length;
+    if (audioTitleEl && track) {
+      const prefix = total > 1 ? `[${String(audioState.index + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}] ` : '♫ ';
+      const hint = audioState.waitingForGesture ? '▶ TOQUE PARA OUVIR · ' : '';
+      audioTitleEl.textContent = `${hint}${prefix}${track.title || 'TRILHA SONORA'}`;
+    }
+    if (apPrevBtn) apPrevBtn.style.display = total > 1 ? 'inline-block' : 'none';
+    if (apNextBtn) apNextBtn.style.display = total > 1 ? 'inline-block' : 'none';
+
+    const volPct = Math.round((audioTag.muted ? 0 : audioTag.volume) * 100);
+    if (apVolSlider) apVolSlider.value = volPct;
+    if (apVolPct) apVolPct.textContent = `${volPct}%`;
+    if (apMuteBtn) apMuteBtn.textContent = (audioTag.muted || volPct === 0) ? '🔇' : (volPct < 45 ? '🔉' : '🔊');
+  }
+
+  function tryPlayCurrentTrack() {
+    if (!audioTag || !audioState.tracks.length) return;
+    audioState.userStopped = false;
+    const playPromise = audioTag.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise.then(() => {
+        audioState.waitingForGesture = false;
+        syncAudioUI();
+      }).catch(() => {
+        // Browser blocked autoplay on direct cold URL load — wait for first touch/click anywhere
+        audioState.waitingForGesture = true;
+        syncAudioUI();
+        const unlock = () => {
+          if (audioState.waitingForGesture && !audioState.userStopped && audioState.tracks.length) {
+            audioTag.play().then(() => {
+              audioState.waitingForGesture = false;
+              syncAudioUI();
+            }).catch(() => {});
+          }
+          document.removeEventListener('click', unlock);
+          document.removeEventListener('touchstart', unlock);
+        };
+        document.addEventListener('click', unlock, { once: true });
+        document.addEventListener('touchstart', unlock, { once: true, passive: true });
+      });
+    }
+  }
+
+  function loadTrackAtIndex(idx, shouldPlay = true) {
+    if (!audioTag || !audioState.tracks.length) return;
+    audioState.index = (idx + audioState.tracks.length) % audioState.tracks.length;
+    const track = audioState.tracks[audioState.index];
+    audioTag.src = track.src;
+    audioTag.load();
+    if (audioProgressFill) audioProgressFill.style.width = '0%';
+    if (audioTimeEl) audioTimeEl.textContent = '00:00 / 00:00';
+    syncAudioUI();
+    if (shouldPlay) tryPlayCurrentTrack();
+  }
+
+  function loadAlbumSoundtrack(album) {
+    if (!audioPlayerEl || !audioTag) return;
+    const tracks = Array.isArray(album.tracks) ? album.tracks.filter((t) => t && t.src) : [];
+    if (!tracks.length) {
+      stopAndHideAudioPlayer();
+      return;
+    }
+
+    // If same album is already loaded (e.g. user changed 1/2/3 col grid), keep playing without interrupting
+    if (audioState.albumId === album.id && audioPlayerEl.classList.contains('visible')) {
+      return;
+    }
+
+    const audioCfg = (state.settings && state.settings.audio) || {};
+    const defaultVol = audioCfg.defaultVolume !== undefined ? Math.max(0.05, Math.min(1, Number(audioCfg.defaultVolume))) : 0.25;
+    const autoplay = audioCfg.autoplay !== false;
+
+    audioState.albumId = album.id;
+    audioState.tracks = tracks;
+    audioState.index = 0;
+    audioState.volume = defaultVol;
+    audioState.lastVolume = defaultVol;
+    audioState.userStopped = false;
+    audioState.waitingForGesture = false;
+
+    audioTag.volume = defaultVol;
+    audioTag.muted = false;
+
+    audioPlayerEl.classList.add('visible');
+    document.body.classList.add('has-audio-player');
+    loadTrackAtIndex(0, autoplay);
+  }
+
+  function stopAndHideAudioPlayer() {
+    if (!audioPlayerEl || !audioTag) return;
+    audioTag.pause();
+    audioTag.currentTime = 0;
+    audioTag.removeAttribute('src');
+    audioState.albumId = null;
+    audioState.tracks = [];
+    audioState.waitingForGesture = false;
+    audioState.userStopped = true;
+    audioPlayerEl.classList.remove('visible');
+    document.body.classList.remove('has-audio-player');
+    syncAudioUI();
+  }
+
+  if (audioTag) {
+    audioTag.addEventListener('timeupdate', () => {
+      const cur = audioTag.currentTime || 0;
+      const dur = audioTag.duration || 0;
+      if (audioTimeEl) audioTimeEl.textContent = `${fmtAudioTime(cur)} / ${fmtAudioTime(dur)}`;
+      if (audioProgressFill && dur > 0) {
+        audioProgressFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+      }
+    });
+    audioTag.addEventListener('play', syncAudioUI);
+    audioTag.addEventListener('pause', syncAudioUI);
+    audioTag.addEventListener('ended', () => {
+      if (audioState.tracks.length > 1) {
+        loadTrackAtIndex(audioState.index + 1, true);
+      } else {
+        audioTag.currentTime = 0;
+        tryPlayCurrentTrack();
+      }
+    });
+  }
+
+  if (apPlayBtn) {
+    apPlayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!audioTag || !audioState.tracks.length) return;
+      if (audioTag.paused) {
+        tryPlayCurrentTrack();
+      } else {
+        audioState.userStopped = true;
+        audioState.waitingForGesture = false;
+        audioTag.pause();
+        syncAudioUI();
+      }
+    });
+  }
+
+  if (apStopBtn) {
+    apStopBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!audioTag) return;
+      audioState.userStopped = true;
+      audioState.waitingForGesture = false;
+      audioTag.pause();
+      audioTag.currentTime = 0;
+      if (audioProgressFill) audioProgressFill.style.width = '0%';
+      if (audioTimeEl) audioTimeEl.textContent = `00:00 / ${fmtAudioTime(audioTag.duration)}`;
+      syncAudioUI();
+    });
+  }
+
+  if (apPrevBtn) {
+    apPrevBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      loadTrackAtIndex(audioState.index - 1, true);
+    });
+  }
+
+  if (apNextBtn) {
+    apNextBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      loadTrackAtIndex(audioState.index + 1, true);
+    });
+  }
+
+  if (apVolSlider) {
+    apVolSlider.addEventListener('input', (e) => {
+      const val = Number(e.target.value) / 100;
+      audioTag.muted = val === 0;
+      audioTag.volume = val;
+      if (val > 0) audioState.lastVolume = val;
+      syncAudioUI();
+    });
+  }
+
+  if (apMuteBtn) {
+    apMuteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (audioTag.muted || audioTag.volume === 0) {
+        audioTag.muted = false;
+        audioTag.volume = audioState.lastVolume || 0.25;
+      } else {
+        audioState.lastVolume = audioTag.volume;
+        audioTag.muted = true;
+      }
+      syncAudioUI();
+    });
+  }
+
+  if (audioProgressWrap) {
+    audioProgressWrap.addEventListener('click', (e) => {
+      if (!audioTag || !audioTag.duration) return;
+      const rect = audioProgressWrap.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      audioTag.currentTime = ratio * audioTag.duration;
+    });
+  }
+
+  // =========================================================
   // ROUTING & NAVIGATION
   // =========================================================
   const mobileBackdrop = document.getElementById('mobile-drawer-backdrop');
@@ -674,17 +923,22 @@
     });
 
     if (path === '/' || path === '/index.html') {
+      stopAndHideAudioPlayer();
       renderHome(false);
     } else if (path === '/works') {
+      stopAndHideAudioPlayer();
       renderHome(true);
     } else if (path.startsWith('/works/')) {
       const slug = decodeURIComponent(path.replace('/works/', ''));
       renderAlbumDetail(slug);
     } else if (path === '/about') {
+      stopAndHideAudioPlayer();
       renderAbout();
     } else if (path === '/contact') {
+      stopAndHideAudioPlayer();
       renderContact();
     } else {
+      stopAndHideAudioPlayer();
       renderHome(false);
     }
   }

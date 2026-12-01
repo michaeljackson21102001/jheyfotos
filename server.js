@@ -259,7 +259,11 @@ const MIME_TYPES = {
   '.avif': 'image/avif',
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav'
 };
 
 function serveStaticFile(req, res, filePath) {
@@ -271,10 +275,29 @@ function serveStaticFile(req, res, filePath) {
     }
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const isAsset = ['.woff2', '.jpg', '.jpeg', '.png', '.webp', '.avif'].includes(ext);
+    const isAsset = ['.woff2', '.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp3', '.m4a', '.ogg', '.wav'].includes(ext);
+
+    // Support HTTP Range requests for smooth MP3 audio seeking
+    const range = req.headers.range;
+    if (range && ['.mp3', '.m4a', '.ogg', '.wav'].includes(ext)) {
+      const parts = range.replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
+      const chunkSize = (end - start) + 1;
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${stats.size}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunkSize,
+        'Content-Type': contentType
+      });
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
+
     res.writeHead(200, {
       'Content-Type': contentType,
       'Content-Length': stats.size,
+      'Accept-Ranges': 'bytes',
       'Cache-Control': isAsset ? 'public, max-age=31536000, immutable' : 'no-cache'
     });
     fs.createReadStream(filePath).pipe(res);
@@ -361,22 +384,23 @@ const server = http.createServer(async (req, res) => {
         ...data.settings,
         ...body,
         theme: { ...(data.settings.theme || {}), ...(body.theme || {}) },
-        whatsapp: { ...(data.settings.whatsapp || {}), ...(body.whatsapp || {}) }
+        whatsapp: { ...(data.settings.whatsapp || {}), ...(body.whatsapp || {}) },
+        audio: { ...(data.settings.audio || {}), ...(body.audio || {}) }
       };
       await writeData(data);
       return sendJson(res, 200, { ok: true, settings: data.settings });
     }
 
-    // Upload Image Binary (Supports Supabase Storage CDN + Local Fallback)
+    // Upload Image or Audio Binary (Supports Supabase Storage CDN + Local Fallback)
     if (pathname === '/api/upload-file' && req.method === 'POST') {
       if (!isAuthorized(req)) return sendJson(res, 401, { error: 'Não autorizado' });
       const albumId = slugify(parsedUrl.searchParams.get('albumId') || 'general');
       const variant = parsedUrl.searchParams.get('variant') || 'orig';
       const extParam = (parsedUrl.searchParams.get('ext') || '.webp').toLowerCase().replace(/[^a-z0-9.]/g, '');
-      const validExt = ['.jpg', '.jpeg', '.png', '.webp', '.avif'].includes(extParam) ? extParam : '.webp';
+      const validExt = ['.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp3', '.m4a', '.ogg', '.wav'].includes(extParam) ? extParam : '.webp';
       const photoBaseId = parsedUrl.searchParams.get('photoId') || crypto.randomBytes(8).toString('hex');
 
-      const filename = variant === 'orig'
+      const filename = variant === 'orig' || variant === 'audio'
         ? `${photoBaseId}${validExt}`
         : `${photoBaseId}_${variant}${validExt}`;
 
@@ -462,7 +486,8 @@ const server = http.createServer(async (req, res) => {
           height: 4000,
           position: 'center'
         },
-        photos: Array.isArray(body.photos) ? body.photos : []
+        photos: Array.isArray(body.photos) ? body.photos : [],
+        tracks: Array.isArray(body.tracks) ? body.tracks : []
       };
 
       data.albums.unshift(newAlbum);
@@ -511,7 +536,8 @@ const server = http.createServer(async (req, res) => {
           location: body.location !== undefined ? body.location : existing.location,
           description: body.description !== undefined ? body.description : existing.description,
           cover: body.cover !== undefined ? body.cover : existing.cover,
-          photos: body.photos !== undefined ? body.photos : existing.photos
+          photos: body.photos !== undefined ? body.photos : existing.photos,
+          tracks: body.tracks !== undefined ? body.tracks : (existing.tracks || [])
         };
         await writeData(data);
         return sendJson(res, 200, { ok: true, album: data.albums[idx] });
