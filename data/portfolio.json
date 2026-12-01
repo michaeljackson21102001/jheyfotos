@@ -459,7 +459,7 @@
       "cardBgColor": "#ffffff",
       "heroHighlightColor": "#000000"
     },
-    "jobTitle": "Photographer | Visual Artist",
+    "jobTitle": "Fotógrafa | Artista Visual",
     "whatsapp": {
       "number": "5511999999999",
       "enabled": true,
@@ -470,102 +470,60 @@
       "showInFooter": true,
       "floatingStyle": "brutalist"
     },
-    "aboutText": "Visual artist and concert photographer focused on translating high-energy stage performances, intimate tour moments, and sonic aesthetics into striking visual narratives.\n\nEvery album in this portfolio is preserved in ultra-high resolution, allowing you to experience the grain, lighting, and raw emotion of each frame in full detail across desktop and mobile.",
+    "aboutPhoto": "",
+    "aboutText": "Artista visual e fotógrafa dedicada a traduzir momentos intensos, retratos autênticos e atmosferas únicas em narrativas visuais marcantes.\n\nCada álbum deste portfólio é preservado em ultra-alta resolução, permitindo vivenciar o grão, a iluminação e a emoção de cada registro com máxima fidelidade no computador e no celular.",
     "instagram": "@jennifersarmento",
-    "pageTitle": "Jennifer Sarmento | Portfolio",
-    "aboutTitle": "CAPTURING THE RAW ATMOSPHERE OF LIVE SHOWS & VISUAL CULTURE.",
+    "pageTitle": "Jennifer Sarmento | Portfólio",
+    "aboutTitle": "CAPTURANDO A ATMOSFERA AUTÊNTICA DE MOMENTOS AO VIVO & CULTURA VISUAL.",
     "artistName": "JENNIFER SARMENTO",
-    "heroMarkup": "{I’M} {JENNIFER SARMENTO}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.",
+    "heroMarkup": "{SOU} {JENNIFER SARMENTO}, FOTÓGRAFA E ARTISTA VISUAL ATRAÍDA PELA {MÚSICA}, {MOVIMENTO} E PELA {ENERGIA} DOS MOMENTOS AO VIVO. EU *AMO* EXPLORAR A ATMOSFERA, A {EMOÇÃO} E A INTENSIDADE {AUTÊNTICA} DE CADA {REGISTRO}.",
     "heroEnabled": true,
-    "heroSegments": [
-      {
-        "font": "utara",
-        "text": "I’M"
-      },
-      {
-        "font": "inter",
-        "text": " "
-      },
-      {
-        "font": "utara",
-        "text": "JENNIFER SARMENTO"
-      },
-      {
-        "font": "inter",
-        "text": ", A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO "
-      },
-      {
-        "font": "utara",
-        "text": "MUSIC"
-      },
-      {
-        "font": "inter",
-        "text": ", "
-      },
-      {
-        "font": "utara",
-        "text": "MOVEMENT"
-      },
-      {
-        "font": "inter",
-        "text": " AND THE "
-      },
-      {
-        "font": "utara",
-        "text": "ENERGY"
-      },
-      {
-        "font": "inter",
-        "text": " OF LIVE MOMENTS. I "
-      },
-      {
-        "font": "italic",
-        "text": "LOVE"
-      },
-      {
-        "font": "inter",
-        "text": " EXPLORE THE ATMOSPHERE, "
-      },
-      {
-        "font": "utara",
-        "text": "EMOTION"
-      },
-      {
-        "font": "inter",
-        "text": " AND "
-      },
-      {
-        "font": "utara",
-        "text": "RAW"
-      },
-      {
-        "font": "inter",
-        "text": " ENERGY THAT SURROUND "
-      },
-      {
-        "font": "utara",
-        "text": "LIVE MUSIC"
-      },
-      {
-        "font": "inter",
-        "text": "."
-      }
-    ],
+    "heroSegments": [],
     "instagramUrl": "https://www.instagram.com/jennifersarmento/",
-    "aboutLocation": "Brazil / Worldwide",
+    "aboutLocation": "Brasil / Mundial",
+    "contactIntroText": "Disponível para ensaios fotográficos, cobertura de shows e eventos, retratos artísticos e projetos de direção visual.",
     "heroAlignment": "justify",
     "artistMonogram": "J",
     "metaDescription": "Portfólio fotográfico e trabalhos visuais de Jennifer Sarmento.",
     "aboutSpecialties": [
-      "Concert Photography",
-      "Tour Documentation",
-      "Editorial & Portraits",
-      "Poster & Visual Design"
+      "Fotografia de Shows & Eventos",
+      "Documentação de Turnês",
+      "Editorial & Retratos",
+      "Design Visual & Direção de Arte"
     ],
     "audio": {
       "maxTracksPerAlbum": 3,
       "defaultVolume": 0.25,
       "autoplay": true
+    },
+    "labels": {
+      "navHome": "INÍCIO",
+      "navWorks": "TRABALHOS",
+      "navAbout": "SOBRE",
+      "navContact": "CONTATO",
+      "navMenu": "MENU",
+      "navWhatsAppMob": "WHATS",
+      "filterAll": "TODOS",
+      "albumBack": "← VOLTAR AOS TRABALHOS",
+      "gridCol1": "1 COL (EDITORIAL)",
+      "gridCol2": "2 COLS",
+      "gridCol3": "3 COLS",
+      "albumPrev": "← ÁLBUM ANTERIOR",
+      "albumNext": "PRÓXIMO ÁLBUM →",
+      "footerContact": "▪ ENTRE EM CONTATO",
+      "footerAlbums": "▪ TODOS OS ÁLBUNS",
+      "footerAbout": "▪ SOBRE A ARTISTA",
+      "backToTop": "Voltar ao Topo ↑",
+      "contactSend": "ENVIAR MENSAGEM →",
+      "contactWhatsApp": "▪ INICIAR CONVERSA NO WHATSAPP →",
+      "contactWhatsAppDirect": "CHAMAR NO WHATSAPP →",
+      "audioPlay": "▶ TOCAR",
+      "audioPause": "❚❚ PAUSAR",
+      "audioStop": "■ PARAR",
+      "lightboxZoom": "[+] ZOOM 1:1",
+      "lightboxFit": "[-] AJUSTAR À TELA",
+      "lightboxDownload": "[↓] HD",
+      "lightboxClose": "[X] FECHAR"
     }
   }
 }

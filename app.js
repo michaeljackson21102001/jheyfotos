@@ -26,11 +26,52 @@
     }[c]));
   }
 
+  const DEFAULT_LABELS = {
+    navHome: 'INÍCIO',
+    navWorks: 'TRABALHOS',
+    navAbout: 'SOBRE',
+    navContact: 'CONTATO',
+    navMenu: 'MENU',
+    navWhatsAppMob: 'WHATS',
+    filterAll: 'TODOS',
+    albumBack: '← VOLTAR AOS TRABALHOS',
+    gridCol1: '1 COL (EDITORIAL)',
+    gridCol2: '2 COLS',
+    gridCol3: '3 COLS',
+    albumPrev: '← ÁLBUM ANTERIOR',
+    albumNext: 'PRÓXIMO ÁLBUM →',
+    footerContact: '▪ ENTRE EM CONTATO',
+    footerAlbums: '▪ TODOS OS ÁLBUNS',
+    footerAbout: '▪ SOBRE A ARTISTA',
+    backToTop: 'Voltar ao Topo ↑',
+    contactSend: 'ENVIAR MENSAGEM →',
+    contactWhatsApp: '▪ INICIAR CONVERSA NO WHATSAPP →',
+    contactWhatsAppDirect: 'CHAMAR NO WHATSAPP →',
+    audioPlay: '▶ TOCAR',
+    audioPause: '❚❚ PAUSAR',
+    audioStop: '■ PARAR',
+    lightboxZoom: '[+] ZOOM 1:1',
+    lightboxFit: '[-] AJUSTAR À TELA',
+    lightboxDownload: '[↓] HD',
+    lightboxClose: '[X] FECHAR'
+  };
+
+  function getLabels() {
+    const custom = (state.settings && state.settings.labels) || {};
+    const merged = { ...DEFAULT_LABELS };
+    Object.keys(DEFAULT_LABELS).forEach((k) => {
+      if (custom[k] && String(custom[k]).trim()) {
+        merged[k] = String(custom[k]).trim();
+      }
+    });
+    return merged;
+  }
+
   function formatDate(dateStr) {
     if (!dateStr) return '';
     try {
       const d = new Date(dateStr + 'T12:00:00');
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
     } catch {
       return dateStr;
     }
@@ -90,36 +131,66 @@
         return `<strong>${esc(seg.text)}</strong>`;
       }).join('');
     }
-    return `<strong>${esc(settings.heroCustomText || "I'M JENNIFER SARMENTO, A PHOTOGRAPHER AND VISUAL ARTIST.")}</strong>`;
+    return `<strong>${esc(settings.heroCustomText || 'SOU JENNIFER SARMENTO, FOTÓGRAFA E ARTISTA VISUAL.')}</strong>`;
   }
 
   function sanitizeLegacyDefaults(s = {}) {
     const out = { ...s };
     if (/millena/i.test(out.artistName || '')) out.artistName = 'JENNIFER SARMENTO';
     if (!out.artistMonogram || (out.artistMonogram === 'M' && /jennifer/i.test(out.artistName || 'JENNIFER'))) out.artistMonogram = 'J';
-    if (/millena/i.test(out.pageTitle || '')) out.pageTitle = 'Jennifer Sarmento | Portfolio';
+    if (/millena/i.test(out.pageTitle || '') || out.pageTitle === 'Jennifer Sarmento | Portfolio') {
+      out.pageTitle = 'Jennifer Sarmento | Portfólio';
+    }
+    if (out.jobTitle === 'Photographer | Visual Artist') out.jobTitle = 'Fotógrafa | Artista Visual';
     if (/millenakras/i.test(out.email || '')) out.email = 'contato@jennifersarmento.com';
     if (/millenakras/i.test(out.instagram || '')) out.instagram = '@jennifersarmento';
     if (/millenakras/i.test(out.instagramUrl || '')) out.instagramUrl = 'https://www.instagram.com/jennifersarmento/';
-    if (out.heroMarkup && /millena/i.test(out.heroMarkup)) {
-      out.heroMarkup = out.heroMarkup.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO');
+    if (out.aboutLocation === 'Brazil / Worldwide') out.aboutLocation = 'Brasil / Mundial';
+    if (out.aboutTitle === 'CAPTURING THE RAW ATMOSPHERE OF LIVE SHOWS & VISUAL CULTURE.') {
+      out.aboutTitle = 'CAPTURANDO A ATMOSFERA AUTÊNTICA DE MOMENTOS AO VIVO & CULTURA VISUAL.';
+    }
+    if (typeof out.aboutText === 'string' && out.aboutText.startsWith('Visual artist and concert photographer focused on translating')) {
+      out.aboutText = 'Artista visual e fotógrafa dedicada a traduzir momentos intensos, retratos autênticos e atmosferas únicas em narrativas visuais marcantes.\n\nCada álbum deste portfólio é preservado em ultra-alta resolução, permitindo vivenciar o grão, a iluminação e a emoção de cada registro com máxima fidelidade no computador e no celular.';
+    }
+    if (Array.isArray(out.aboutSpecialties)) {
+      const specMap = {
+        'Concert Photography': 'Fotografia de Shows & Eventos',
+        'Tour Documentation': 'Documentação de Turnês',
+        'Editorial & Portraits': 'Editorial & Retratos',
+        'Poster & Visual Design': 'Design Visual & Direção de Arte',
+        'Visual Design': 'Design Visual'
+      };
+      out.aboutSpecialties = out.aboutSpecialties.map((item) => specMap[item] || item);
+    }
+    if (out.heroMarkup && (/millena/i.test(out.heroMarkup) || /A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO/i.test(out.heroMarkup))) {
+      out.heroMarkup = '{SOU} {JENNIFER SARMENTO}, FOTÓGRAFA E ARTISTA VISUAL ATRAÍDA PELA {MÚSICA}, {MOVIMENTO} E PELA {ENERGIA} DOS MOMENTOS AO VIVO. EU *AMO* EXPLORAR A ATMOSFERA, A {EMOÇÃO} E A INTENSIDADE {AUTÊNTICA} DE CADA {REGISTRO}.';
     }
     if (Array.isArray(out.heroSegments)) {
-      out.heroSegments = out.heroSegments.map((seg) =>
-        /millena/i.test(seg.text || '') ? { ...seg, text: seg.text.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO') } : seg
-      );
+      const joined = out.heroSegments.map((seg) => seg.text || '').join('');
+      if (/millena/i.test(joined) || /A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO/i.test(joined)) {
+        out.heroSegments = [];
+        if (!out.heroMarkup) {
+          out.heroMarkup = '{SOU} {JENNIFER SARMENTO}, FOTÓGRAFA E ARTISTA VISUAL ATRAÍDA PELA {MÚSICA}, {MOVIMENTO} E PELA {ENERGIA} DOS MOMENTOS AO VIVO. EU *AMO* EXPLORAR A ATMOSFERA, A {EMOÇÃO} E A INTENSIDADE {AUTÊNTICA} DE CADA {REGISTRO}.';
+        }
+      }
     }
     return out;
   }
 
-  // Update Header, Footer, Theme & WhatsApp buttons
+  // Update Header, Footer, Theme, Custom Button Labels & WhatsApp buttons
   function syncShell() {
     const s = state.settings || {};
+    const lbl = getLabels();
     const count = state.albums.length;
 
     applyTheme(s.theme || {});
 
     if (s.pageTitle) document.title = s.pageTitle;
+    const setTxt = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
     const artistEl = document.getElementById('nav-artist-name');
     const jobEl = document.getElementById('nav-job-title');
     const monoEl = document.getElementById('nav-monogram');
@@ -134,11 +205,33 @@
     if (monoEl) monoEl.textContent = s.artistMonogram || (s.artistName ? s.artistName[0] : 'J');
     if (navCount) navCount.textContent = `[${count}]`;
     if (drawerCount) drawerCount.textContent = `[${count}]`;
-    if (mobileCount) mobileCount.textContent = `WORKS [${count}]`;
+    if (mobileCount) mobileCount.textContent = `${lbl.navWorks} [${count}]`;
+
+    // Sync all customizable navigation, drawer, footer, bottom bar, player & lightbox button labels
+    setTxt('lbl-nav-menu', lbl.navMenu);
+    setTxt('lbl-nav-works', lbl.navWorks);
+    setTxt('lbl-nav-about', lbl.navAbout);
+    setTxt('lbl-nav-contact', lbl.navContact);
+    setTxt('lbl-drawer-home', lbl.navHome);
+    setTxt('lbl-drawer-works', lbl.navWorks);
+    setTxt('lbl-drawer-about', lbl.navAbout);
+    setTxt('lbl-drawer-contact', lbl.navContact);
+    setTxt('lbl-footer-contact', lbl.footerContact);
+    setTxt('lbl-footer-albums', lbl.footerAlbums);
+    setTxt('lbl-footer-about', lbl.footerAbout);
+    setTxt('back-to-top-btn', lbl.backToTop);
+    setTxt('mob-tab-home-label', lbl.navHome);
+    setTxt('mob-tab-works-label', `${lbl.navWorks} [${count}]`);
+    setTxt('mob-tab-about-label', lbl.navAbout);
+    setTxt('mob-tab-contact-label', lbl.navContact);
+    setTxt('mob-tab-wa-text', lbl.navWhatsAppMob);
+    setTxt('ap-stop-btn', lbl.audioStop);
+    setTxt('lb-download-btn', lbl.lightboxDownload);
+    setTxt('lb-close-btn', lbl.lightboxClose);
 
     if (footerEmail && s.email) {
       footerEmail.href = `mailto:${s.email}`;
-      footerEmail.textContent = `MAIL: ${s.email.toUpperCase()}`;
+      footerEmail.textContent = `E-MAIL: ${s.email.toUpperCase()}`;
     }
     if (footerInsta && s.instagram) {
       footerInsta.href = s.instagramUrl || 'https://www.instagram.com/';
@@ -159,14 +252,10 @@
     const footerWaLi = document.getElementById('footer-wa-li');
     const footerWaLink = document.getElementById('footer-wa-link');
     const mobTabWa = document.getElementById('mob-tab-wa');
-    const mobTabWorksLabel = document.getElementById('mob-tab-works-label');
     const metaTheme = document.getElementById('meta-theme-color');
 
     if (metaTheme && s.theme && s.theme.bgColor) {
       metaTheme.setAttribute('content', s.theme.bgColor);
-    }
-    if (mobTabWorksLabel) {
-      mobTabWorksLabel.textContent = `WORKS [${count}]`;
     }
     if (mobTabWa) {
       mobTabWa.style.display = waEnabled ? 'flex' : 'none';
@@ -206,6 +295,7 @@
     const pos = cover.position || 'center';
     const photoCount = Array.isArray(album.photos) ? album.photos.length : 1;
     const hasAudio = Array.isArray(album.tracks) && album.tracks.length > 0;
+    const catText = (album.category || 'Fotografia') === 'Photography' ? 'Fotografia' : (album.category || 'Fotografia');
 
     return `
       <article class="work-card" data-album-slug="${esc(album.slug)}" role="link" tabindex="0">
@@ -221,12 +311,12 @@
               alt="${esc(album.title)}"
               style="object-position: ${esc(pos)}"
             >
-            <span class="album-photo-count-badge">${hasAudio ? '♫ · ' : ''}[${photoCount} ${photoCount === 1 ? 'PHOTO' : 'PHOTOS'}]</span>
+            <span class="album-photo-count-badge">${hasAudio ? '♫ · ' : ''}[${photoCount} ${photoCount === 1 ? 'FOTO' : 'FOTOS'}]</span>
           </figure>
         </a>
         <div class="work-card-body">
           <div class="work-card-text">
-            <p class="work-card-category">${esc(album.category || 'Photography')}</p>
+            <p class="work-card-category">${esc(catText)}</p>
             <h3 class="work-card-title">
               <a href="/works/${esc(album.slug)}" data-route="/works/${esc(album.slug)}">${esc(album.title)}</a>
             </h3>
@@ -236,16 +326,23 @@
     `;
   }
 
+  function normalizeCategoryDisplay(rawCat) {
+    const c = (rawCat || 'Fotografia').trim();
+    if (c.toUpperCase() === 'PHOTOGRAPHY') return 'FOTOGRAFIA';
+    return c.toUpperCase();
+  }
+
   // Render Home Page (Hero + Grid of Albums)
   function renderHome(showFilter = false) {
     const s = state.settings || {};
+    const lbl = getLabels();
     const heroEnabled = s.heroEnabled !== false;
     const heroAlign = s.heroAlignment || 'justify';
 
-    const categories = ['ALL', ...new Set(state.albums.map((a) => (a.category || 'Photography').toUpperCase()))];
+    const categories = ['ALL', ...new Set(state.albums.map((a) => normalizeCategoryDisplay(a.category)))];
     const filteredAlbums = state.activeCategory === 'ALL'
       ? state.albums
-      : state.albums.filter((a) => (a.category || 'Photography').toUpperCase() === state.activeCategory);
+      : state.albums.filter((a) => normalizeCategoryDisplay(a.category) === state.activeCategory);
 
     const filterHtml = (showFilter || categories.length > 2) ? `
       <div class="filter-bar">
@@ -253,11 +350,12 @@
           ${categories.map((cat) => {
             const count = cat === 'ALL'
               ? state.albums.length
-              : state.albums.filter((a) => (a.category || 'Photography').toUpperCase() === cat).length;
-            return `<button type="button" class="filter-btn ${state.activeCategory === cat ? 'active' : ''}" data-filter-cat="${esc(cat)}">${esc(cat)} [${count}]</button>`;
+              : state.albums.filter((a) => normalizeCategoryDisplay(a.category) === cat).length;
+            const catLabel = cat === 'ALL' ? lbl.filterAll : cat;
+            return `<button type="button" class="filter-btn ${state.activeCategory === cat ? 'active' : ''}" data-filter-cat="${esc(cat)}">${esc(catLabel)} [${count}]</button>`;
           }).join('')}
         </div>
-        <span class="mono-label">ULTRA-HD PORTFOLIO</span>
+        <span class="mono-label">PORTFÓLIO ULTRA-HD</span>
       </div>
     ` : '';
 
@@ -295,6 +393,7 @@
 
   // Render Exclusive Album Detail Page
   function renderAlbumDetail(slug) {
+    const lbl = getLabels();
     const albumIdx = state.albums.findIndex((a) => a.slug === slug || a.id === slug);
     const album = state.albums[albumIdx];
 
@@ -302,9 +401,9 @@
       stopAndHideAudioPlayer();
       appRoot.innerHTML = `
         <div class="editorial-page">
-          <p class="mono-label">404 / NOT FOUND</p>
-          <h1 class="album-title-large">ALBUM NOT FOUND</h1>
-          <a href="/" data-route="/" class="back-link">&larr; BACK TO WORKS</a>
+          <p class="mono-label">404 / NÃO ENCONTRADO</p>
+          <h1 class="album-title-large">ÁLBUM NÃO ENCONTRADO</h1>
+          <a href="/" data-route="/" class="back-link">${esc(lbl.albumBack)}</a>
         </div>
       `;
       return;
@@ -319,6 +418,7 @@
 
     const prevAlbum = state.albums[(albumIdx - 1 + state.albums.length) % state.albums.length];
     const nextAlbum = state.albums[(albumIdx + 1) % state.albums.length];
+    const catText = (album.category || 'Fotografia') === 'Photography' ? 'Fotografia' : (album.category || 'Fotografia');
 
     const words = (album.title || '').split(' ');
     const titleHtml = words.map((w, i) => i === 0 ? `<span class="utara-accent">${esc(w)}</span>` : esc(w)).join(' ');
@@ -327,20 +427,20 @@
       <div class="album-view">
         <div class="album-header">
           <div class="album-back-bar">
-            <a href="/" data-route="/" class="back-link">&larr; BACK TO ALL WORKS</a>
+            <a href="/" data-route="/" class="back-link">${esc(lbl.albumBack)}</a>
             <div class="album-layout-switcher">
-              <span>GRID:</span>
-              <button type="button" class="layout-btn ${state.albumGridCols === 1 ? 'active' : ''}" data-cols="1">1 COL (EDITORIAL)</button>
-              <button type="button" class="layout-btn ${state.albumGridCols === 2 ? 'active' : ''}" data-cols="2">2 COLS</button>
-              <button type="button" class="layout-btn ${state.albumGridCols === 3 ? 'active' : ''}" data-cols="3">3 COLS</button>
+              <span>GRADE:</span>
+              <button type="button" class="layout-btn ${state.albumGridCols === 1 ? 'active' : ''}" data-cols="1">${esc(lbl.gridCol1)}</button>
+              <button type="button" class="layout-btn ${state.albumGridCols === 2 ? 'active' : ''}" data-cols="2">${esc(lbl.gridCol2)}</button>
+              <button type="button" class="layout-btn ${state.albumGridCols === 3 ? 'active' : ''}" data-cols="3">${esc(lbl.gridCol3)}</button>
             </div>
           </div>
 
           <div class="album-meta-row">
-            <span>▪ ${esc(album.category || 'Photography')}</span>
+            <span>▪ ${esc(catText)}</span>
             ${album.date ? `<span>▪ ${esc(formatDate(album.date))}</span>` : ''}
             ${album.location ? `<span>▪ ${esc(album.location)}</span>` : ''}
-            <span>▪ [${photos.length} ${photos.length === 1 ? 'HIGH-RES PHOTO' : 'HIGH-RES PHOTOS'}]</span>
+            <span>▪ [${photos.length} ${photos.length === 1 ? 'FOTO EM ALTA RESOLUÇÃO' : 'FOTOS EM ALTA RESOLUÇÃO'}]</span>
           </div>
 
           <h1 class="album-title-large">${titleHtml}</h1>
@@ -369,7 +469,7 @@
                 </div>
                 <figcaption class="album-photo-caption-bar">
                   <span>[${numLabel}] ${esc(photo.caption || album.title)}</span>
-                  <span>${w} × ${h} PX · CLICK TO EXPAND HD</span>
+                  <span>${w} × ${h} PX · CLIQUE PARA AMPLIAR HD</span>
                 </figcaption>
               </figure>
             `;
@@ -379,11 +479,11 @@
         ${state.albums.length > 1 ? `
           <div class="album-nav-footer">
             <a href="/works/${esc(prevAlbum.slug)}" data-route="/works/${esc(prevAlbum.slug)}" class="album-nav-box">
-              <span class="album-nav-label">&larr; PREVIOUS ALBUM</span>
+              <span class="album-nav-label">${esc(lbl.albumPrev)}</span>
               <span class="album-nav-name">${esc(prevAlbum.title)}</span>
             </a>
             <a href="/works/${esc(nextAlbum.slug)}" data-route="/works/${esc(nextAlbum.slug)}" class="album-nav-box" style="text-align:right;align-items:flex-end">
-              <span class="album-nav-label">NEXT ALBUM &rarr;</span>
+              <span class="album-nav-label">${esc(lbl.albumNext)}</span>
               <span class="album-nav-name">${esc(nextAlbum.title)}</span>
             </a>
           </div>
@@ -407,20 +507,21 @@
     });
   }
 
-  // Render About Page
+  // Render About Page (Supports dedicated configurable About photo)
   function renderAbout() {
     const s = state.settings || {};
     const specs = Array.isArray(s.aboutSpecialties)
       ? s.aboutSpecialties
-      : ['Concert Photography', 'Tour Documentation', 'Editorial & Portraits', 'Visual Design'];
+      : ['Fotografia de Shows & Eventos', 'Documentação de Turnês', 'Editorial & Retratos', 'Design Visual & Direção de Arte'];
 
     const coverAlbum = state.albums[0];
-    const portraitSrc = (coverAlbum && coverAlbum.cover && coverAlbum.cover.src) || '/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg';
+    const fallbackSrc = (coverAlbum && coverAlbum.cover && coverAlbum.cover.src) || '/pics/Kz9Ry184fG6GW6duwy8mFd1p6Vg.jpg';
+    const portraitSrc = (s.aboutPhoto && String(s.aboutPhoto).trim()) ? s.aboutPhoto : fallbackSrc;
 
     appRoot.innerHTML = `
       <div class="editorial-page">
         <h1 class="hero-title" style="text-align:left">
-          <span class="font-utara"><strong>ABOUT</strong></span>
+          <span class="font-utara"><strong>SOBRE</strong></span>
           <strong> ${esc(s.artistName || 'JENNIFER SARMENTO')}</strong>
         </h1>
 
@@ -429,14 +530,14 @@
             <img src="${esc(portraitSrc)}" alt="${esc(s.artistName)}" style="width:100%;height:100%;max-height:540px;object-fit:cover;display:block">
           </div>
           <div class="editorial-col">
-            <span class="mono-label">▪ BIOGRAPHY & VISION</span>
+            <span class="mono-label">▪ BIOGRAFIA & VISÃO</span>
             <h2 style="font-family:'Inter Display',sans-serif;font-size:28px;line-height:1.2em;text-transform:uppercase">
-              ${esc(s.aboutTitle || 'CAPTURING THE RAW ATMOSPHERE OF LIVE SHOWS & VISUAL CULTURE.')}
+              ${esc(s.aboutTitle || 'CAPTURANDO A ATMOSFERA AUTÊNTICA DE MOMENTOS AO VIVO & CULTURA VISUAL.')}
             </h2>
             <div class="editorial-body">${esc(s.aboutText || '')}</div>
 
             <div style="margin-top:16px">
-              <span class="mono-label" style="display:block;margin-bottom:12px">▪ SPECIALTIES & DISCIPLINES</span>
+              <span class="mono-label" style="display:block;margin-bottom:12px">▪ ESPECIALIDADES & DISCIPLINAS</span>
               <ul class="specialties-list">
                 ${specs.map((item, idx) => `
                   <li>
@@ -452,27 +553,31 @@
     `;
   }
 
-  // Render Contact Page (Includes direct WhatsApp button too)
+  // Render Contact Page (Customizable Direct Channels intro text + all buttons customizable)
   function renderContact() {
     const s = state.settings || {};
+    const lbl = getLabels();
     const wa = s.whatsapp || {};
     const waUrl = buildWhatsAppUrl(wa);
     const waEnabled = wa.enabled !== false && Boolean(wa.number);
+    const contactIntro = (s.contactIntroText && String(s.contactIntroText).trim())
+      ? s.contactIntroText
+      : 'Disponível para ensaios fotográficos, cobertura de shows e eventos, retratos artísticos e projetos de direção visual.';
 
     appRoot.innerHTML = `
       <div class="editorial-page">
         <h1 class="hero-title" style="text-align:left">
-          <span class="font-utara"><strong>GET IN</strong></span>
-          <strong> TOUCH</strong>
+          <span class="font-utara"><strong>ENTRE EM</strong></span>
+          <strong> CONTATO</strong>
         </h1>
 
         <div class="editorial-grid">
           <div class="editorial-col">
-            <span class="mono-label">▪ DIRECT CHANNELS</span>
-            <p class="editorial-body">Available for live concert photography, tour documentation, artist portraits, and visual design projects.</p>
+            <span class="mono-label">▪ CANAIS DIRETOS</span>
+            <p class="editorial-body">${esc(contactIntro)}</p>
             <ul class="specialties-list" style="margin-top:12px">
               <li>
-                <span>EMAIL</span>
+                <span>E-MAIL</span>
                 <a href="mailto:${esc(s.email || 'contato@jennifersarmento.com')}" style="text-decoration:underline">${esc(s.email || 'contato@jennifersarmento.com')}</a>
               </li>
               <li>
@@ -482,28 +587,28 @@
               ${waEnabled ? `
               <li>
                 <span>WHATSAPP DIRETO</span>
-                <a href="${esc(waUrl)}" target="_blank" rel="noopener" style="text-decoration:underline">CHAMAR NO WHATSAPP &rarr;</a>
+                <a href="${esc(waUrl)}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(lbl.contactWhatsAppDirect)}</a>
               </li>
               ` : ''}
               <li>
-                <span>BASE</span>
-                <span>${esc(s.aboutLocation || 'BRAZIL / WORLDWIDE')}</span>
+                <span>LOCALIZAÇÃO</span>
+                <span>${esc(s.aboutLocation || 'BRASIL / MUNDIAL')}</span>
               </li>
             </ul>
             ${waEnabled ? `
               <a href="${esc(waUrl)}" target="_blank" rel="noopener" style="margin-top:12px;background:var(--accent);color:var(--bg);padding:16px;text-align:center;font-family:'Geist Mono',monospace;font-size:13px;text-transform:uppercase;display:block;border:var(--border-w) solid var(--border-black)">
-                ▪ INICIAR CONVERSA NO WHATSAPP &rarr;
+                ${esc(lbl.contactWhatsApp)}
               </a>
             ` : ''}
           </div>
 
           <div class="editorial-col">
-            <span class="mono-label">▪ SEND AN INQUIRY</span>
+            <span class="mono-label">▪ ENVIE UMA MENSAGEM</span>
             <form id="contact-form" style="display:flex;flex-direction:column;gap:16px">
-              <input type="text" required placeholder="YOUR NAME" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none">
-              <input type="email" required placeholder="YOUR EMAIL" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none">
-              <textarea rows="5" required placeholder="PROJECT DETAILS / TOUR DATES / INQUIRY" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none;resize:vertical"></textarea>
-              <button type="submit" style="background:var(--accent);color:var(--bg);border:none;padding:16px;font-family:'Geist Mono',monospace;font-size:13px;text-transform:uppercase;cursor:pointer">SEND MESSAGE &rarr;</button>
+              <input type="text" required placeholder="SEU NOME" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none">
+              <input type="email" required placeholder="SEU E-MAIL" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none">
+              <textarea rows="5" required placeholder="DETALHES DO PROJETO / DATAS / MENSAGEM" style="width:100%;border:1.5px solid var(--border-black);background:var(--bg);color:var(--fg);padding:14px;font-family:'Geist Mono',monospace;font-size:13px;outline:none;resize:vertical"></textarea>
+              <button type="submit" style="background:var(--accent);color:var(--bg);border:none;padding:16px;font-family:'Geist Mono',monospace;font-size:13px;text-transform:uppercase;cursor:pointer">${esc(lbl.contactSend)}</button>
               <p id="contact-feedback" class="mono-label" style="color:var(--fg);display:none"></p>
             </form>
           </div>
@@ -517,7 +622,7 @@
         e.preventDefault();
         const fb = document.getElementById('contact-feedback');
         fb.style.display = 'block';
-        fb.textContent = `▪ THANK YOU! MESSAGE READY FOR ${(s.email || 'CONTATO@JENNIFERSARMENTO.COM').toUpperCase()}.`;
+        fb.textContent = `▪ OBRIGADO! MENSAGEM PRONTA PARA ${(s.email || 'CONTATO@JENNIFERSARMENTO.COM').toUpperCase()}.`;
         form.reset();
       });
     }
@@ -558,24 +663,26 @@
   }
 
   function toggleLightboxZoom() {
+    const lbl = getLabels();
     state.lightbox.zoomed = !state.lightbox.zoomed;
     if (state.lightbox.zoomed) {
       lbStage.classList.add('zoomed');
-      lbZoomBtn.textContent = '[-] FIT TO SCREEN';
+      lbZoomBtn.textContent = lbl.lightboxFit;
     } else {
       lbStage.classList.remove('zoomed');
-      lbZoomBtn.textContent = '[+] ZOOM 1:1 ORIGINAL';
+      lbZoomBtn.textContent = lbl.lightboxZoom;
     }
   }
 
   function updateLightboxSlide() {
+    const lbl = getLabels();
     const { photos, index, albumTitle } = state.lightbox;
     const photo = photos[index];
     if (!photo) return;
 
     state.lightbox.zoomed = false;
     lbStage.classList.remove('zoomed');
-    lbZoomBtn.textContent = '[+] ZOOM 1:1 ORIGINAL';
+    lbZoomBtn.textContent = lbl.lightboxZoom;
 
     lbImg.src = photo.src;
     lbImg.alt = photo.caption || albumTitle;
@@ -585,7 +692,7 @@
     const tot = String(photos.length).padStart(2, '0');
     lbCounter.textContent = `${cur} / ${tot} — ${albumTitle.toUpperCase()}`;
     lbCaption.textContent = photo.caption || albumTitle;
-    lbResolution.textContent = `${photo.width || 3000} × ${photo.height || 4000} PX · MASTER QUALITY`;
+    lbResolution.textContent = `${photo.width || 3000} × ${photo.height || 4000} PX · QUALIDADE MÁXIMA`;
   }
 
   function nextSlide() {
@@ -673,11 +780,15 @@
 
   function syncAudioUI() {
     if (!audioPlayerEl || !audioTag) return;
+    const lbl = getLabels();
     const isPlaying = !audioTag.paused && !audioTag.ended;
     if (audioEq) audioEq.classList.toggle('playing', isPlaying);
     if (apPlayBtn) {
-      apPlayBtn.textContent = isPlaying ? '❚❚ PAUSE' : '▶ PLAY';
+      apPlayBtn.textContent = isPlaying ? lbl.audioPause : lbl.audioPlay;
       apPlayBtn.classList.toggle('is-playing', isPlaying);
+    }
+    if (apStopBtn) {
+      apStopBtn.textContent = lbl.audioStop;
     }
     const track = audioState.tracks[audioState.index];
     const total = audioState.tracks.length;

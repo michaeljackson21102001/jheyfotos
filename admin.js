@@ -275,7 +275,8 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         ...rawBody,
         theme: { ...(data.settings.theme || {}), ...(rawBody.theme || {}) },
         whatsapp: { ...(data.settings.whatsapp || {}), ...(rawBody.whatsapp || {}) },
-        audio: { ...(data.settings.audio || {}), ...(rawBody.audio || {}) }
+        audio: { ...(data.settings.audio || {}), ...(rawBody.audio || {}) },
+        labels: { ...(data.settings.labels || {}), ...(rawBody.labels || {}) }
       };
       await sbWritePortfolio(data);
       return { ok: true, settings: data.settings };
@@ -388,21 +389,72 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     loginScreen.style.display = 'flex';
   }
 
+  const DEFAULT_ADMIN_LABELS = {
+    navHome: 'INÍCIO',
+    navWorks: 'TRABALHOS',
+    navAbout: 'SOBRE',
+    navContact: 'CONTATO',
+    navMenu: 'MENU',
+    navWhatsAppMob: 'WHATS',
+    filterAll: 'TODOS',
+    albumBack: '← VOLTAR AOS TRABALHOS',
+    gridCol1: '1 COL (EDITORIAL)',
+    gridCol2: '2 COLS',
+    gridCol3: '3 COLS',
+    albumPrev: '← ÁLBUM ANTERIOR',
+    albumNext: 'PRÓXIMO ÁLBUM →',
+    footerContact: '▪ ENTRE EM CONTATO',
+    footerAlbums: '▪ TODOS OS ÁLBUNS',
+    footerAbout: '▪ SOBRE A ARTISTA',
+    backToTop: 'Voltar ao Topo ↑',
+    contactSend: 'ENVIAR MENSAGEM →',
+    contactWhatsApp: '▪ INICIAR CONVERSA NO WHATSAPP →',
+    contactWhatsAppDirect: 'CHAMAR NO WHATSAPP →',
+    audioPlay: '▶ TOCAR',
+    audioPause: '❚❚ PAUSAR',
+    audioStop: '■ PARAR',
+    lightboxZoom: '[+] ZOOM 1:1',
+    lightboxFit: '[-] AJUSTAR À TELA',
+    lightboxDownload: '[↓] HD',
+    lightboxClose: '[X] FECHAR'
+  };
+
   function sanitizeLegacyDefaults(s = {}) {
     const out = { ...s };
     if (/millena/i.test(out.artistName || '')) out.artistName = 'JENNIFER SARMENTO';
     if (!out.artistMonogram || (out.artistMonogram === 'M' && /jennifer/i.test(out.artistName || 'JENNIFER'))) out.artistMonogram = 'J';
-    if (/millena/i.test(out.pageTitle || '')) out.pageTitle = 'Jennifer Sarmento | Portfolio';
+    if (/millena/i.test(out.pageTitle || '') || out.pageTitle === 'Jennifer Sarmento | Portfolio') {
+      out.pageTitle = 'Jennifer Sarmento | Portfólio';
+    }
+    if (out.jobTitle === 'Photographer | Visual Artist') out.jobTitle = 'Fotógrafa | Artista Visual';
     if (/millenakras/i.test(out.email || '')) out.email = 'contato@jennifersarmento.com';
     if (/millenakras/i.test(out.instagram || '')) out.instagram = '@jennifersarmento';
     if (/millenakras/i.test(out.instagramUrl || '')) out.instagramUrl = 'https://www.instagram.com/jennifersarmento/';
-    if (out.heroMarkup && /millena/i.test(out.heroMarkup)) {
-      out.heroMarkup = out.heroMarkup.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO');
+    if (out.aboutLocation === 'Brazil / Worldwide') out.aboutLocation = 'Brasil / Mundial';
+    if (out.aboutTitle === 'CAPTURING THE RAW ATMOSPHERE OF LIVE SHOWS & VISUAL CULTURE.') {
+      out.aboutTitle = 'CAPTURANDO A ATMOSFERA AUTÊNTICA DE MOMENTOS AO VIVO & CULTURA VISUAL.';
+    }
+    if (typeof out.aboutText === 'string' && out.aboutText.startsWith('Visual artist and concert photographer focused on translating')) {
+      out.aboutText = 'Artista visual e fotógrafa dedicada a traduzir momentos intensos, retratos autênticos e atmosferas únicas em narrativas visuais marcantes.\n\nCada álbum deste portfólio é preservado em ultra-alta resolução, permitindo vivenciar o grão, a iluminação e a emoção de cada registro com máxima fidelidade no computador e no celular.';
+    }
+    if (Array.isArray(out.aboutSpecialties)) {
+      const specMap = {
+        'Concert Photography': 'Fotografia de Shows & Eventos',
+        'Tour Documentation': 'Documentação de Turnês',
+        'Editorial & Portraits': 'Editorial & Retratos',
+        'Poster & Visual Design': 'Design Visual & Direção de Arte',
+        'Visual Design': 'Design Visual'
+      };
+      out.aboutSpecialties = out.aboutSpecialties.map((item) => specMap[item] || item);
+    }
+    if (out.heroMarkup && (/millena/i.test(out.heroMarkup) || /A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO/i.test(out.heroMarkup))) {
+      out.heroMarkup = '{SOU} {JENNIFER SARMENTO}, FOTÓGRAFA E ARTISTA VISUAL ATRAÍDA PELA {MÚSICA}, {MOVIMENTO} E PELA {ENERGIA} DOS MOMENTOS AO VIVO. EU *AMO* EXPLORAR A ATMOSFERA, A {EMOÇÃO} E A INTENSIDADE {AUTÊNTICA} DE CADA {REGISTRO}.';
     }
     if (Array.isArray(out.heroSegments)) {
-      out.heroSegments = out.heroSegments.map((seg) =>
-        /millena/i.test(seg.text || '') ? { ...seg, text: seg.text.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO') } : seg
-      );
+      const joined = out.heroSegments.map((seg) => seg.text || '').join('');
+      if (/millena/i.test(joined) || /A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO/i.test(joined)) {
+        out.heroSegments = [];
+      }
     }
     return out;
   }
@@ -1243,11 +1295,16 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     const t = s.theme || {};
     const wa = s.whatsapp || {};
     const audio = s.audio || {};
+    const lbl = { ...DEFAULT_ADMIN_LABELS, ...(s.labels || {}) };
     const audioMaxTracks = Math.max(1, Number(audio.maxTracksPerAlbum) || 3);
     const audioVolPct = Math.round((audio.defaultVolume !== undefined ? Number(audio.defaultVolume) : 0.25) * 100);
 
-    const defaultMarkup = "{I’M} {JENNIFER SARMENTO}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.";
+    const defaultMarkup = '{SOU} {JENNIFER SARMENTO}, FOTÓGRAFA E ARTISTA VISUAL ATRAÍDA PELA {MÚSICA}, {MOVIMENTO} E PELA {ENERGIA} DOS MOMENTOS AO VIVO. EU *AMO* EXPLORAR A ATMOSFERA, A {EMOÇÃO} E A INTENSIDADE {AUTÊNTICA} DE CADA {REGISTRO}.';
     const currentMarkup = s.heroMarkup || defaultMarkup;
+    const defaultContactIntro = 'Disponível para ensaios fotográficos, cobertura de shows e eventos, retratos artísticos e projetos de direção visual.';
+    const currentContactIntro = (s.contactIntroText && String(s.contactIntroText).trim()) ? s.contactIntroText : defaultContactIntro;
+    const currentAboutPhoto = s.aboutPhoto || '';
+    const fallbackAboutPhoto = (state.albums[0] && state.albums[0].cover && state.albums[0].cover.src) || '';
 
     editorPanel.innerHTML = `
       <div class="panel-header">
@@ -1465,10 +1522,10 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
             </div>
           </div>
 
-          <!-- SECTION E: IDENTIDADE, LOGO, BIO E REDES SOCIAIS -->
+          <!-- SECTION E: IDENTIDADE, PÁGINA SOBRE (FOTO DEDICADA + BIO) & CONTATO -->
           <div class="settings-section-card">
             <div class="settings-section-header">
-              <h3>▪ 5. IDENTIDADE DO ARTISTA, BIOGRAFIA (ABOUT) & REDES SOCIAIS</h3>
+              <h3>▪ 5. IDENTIDADE, PÁGINA "SOBRE" (FOTO SEPARADA + BIO) & CONTATO</h3>
             </div>
 
             <div class="form-grid">
@@ -1482,11 +1539,11 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
               </div>
               <div class="field">
                 <label>SUBTÍTULO / PROFISSÃO</label>
-                <input type="text" name="jobTitle" value="${esc(s.jobTitle || 'Photographer | Visual Artist')}">
+                <input type="text" name="jobTitle" value="${esc(s.jobTitle || 'Fotógrafa | Artista Visual')}">
               </div>
               <div class="field">
                 <label>TÍTULO DA ABA DO NAVEGADOR (SEO)</label>
-                <input type="text" name="pageTitle" value="${esc(s.pageTitle || 'Jennifer Sarmento | Portfolio')}">
+                <input type="text" name="pageTitle" value="${esc(s.pageTitle || 'Jennifer Sarmento | Portfólio')}">
               </div>
               <div class="field">
                 <label>E-MAIL DE CONTATO</label>
@@ -1502,23 +1559,193 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
               </div>
               <div class="field">
                 <label>LOCALIZAÇÃO / BASE (EXIBIDA EM CONTATO)</label>
-                <input type="text" name="aboutLocation" value="${esc(s.aboutLocation || 'Brazil / Worldwide')}">
+                <input type="text" name="aboutLocation" value="${esc(s.aboutLocation || 'Brasil / Mundial')}">
+              </div>
+            </div>
+
+            <!-- Dedicated Photo Uploader for the About Page -->
+            <div class="field" style="border:1.5px solid #000;padding:16px;background:#fafafa;gap:12px">
+              <label>FOTO EXCLUSIVA DA PÁGINA "SOBRE" (CONFIGURADA SEPARADAMENTE DOS ÁLBUNS)</label>
+              <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+                <div style="width:120px;height:150px;border:2px solid #000;background:#fff;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center">
+                  ${(currentAboutPhoto || fallbackAboutPhoto)
+                    ? `<img id="about-photo-preview-img" src="${esc(currentAboutPhoto || fallbackAboutPhoto)}" alt="Foto Sobre" style="width:100%;height:100%;object-fit:cover;display:block">`
+                    : `<span id="about-photo-preview-empty" style="font-family:'Geist Mono',monospace;font-size:10px;text-align:center;padding:8px;color:#767676">SEM FOTO</span>`}
+                </div>
+                <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px">
+                  <span id="about-photo-status" style="font-family:'Geist Mono',monospace;font-size:11px;color:${currentAboutPhoto ? '#16a34a' : '#767676'}">
+                    ${currentAboutPhoto ? '● USANDO FOTO EXCLUSIVA DA PÁGINA SOBRE' : '● NENHUMA FOTO EXCLUSIVA DEFINIDA (USANDO CAPA DO 1º ÁLBUM COMO PADRÃO)'}
+                  </span>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px">
+                    <label class="btn btn-primary btn-sm" style="cursor:pointer">
+                      <input type="file" id="about-photo-file-input" accept="image/jpeg,image/png,image/webp,image/avif" style="display:none">
+                      [+] ENVIAR FOTO PARA "SOBRE"
+                    </label>
+                    <button type="button" class="btn btn-danger btn-sm" id="btn-remove-about-photo" style="${currentAboutPhoto ? '' : 'display:none'}">
+                      ✕ REMOVER FOTO EXCLUSIVA
+                    </button>
+                  </div>
+                  <input type="hidden" name="aboutPhoto" id="about-photo-url-input" value="${esc(currentAboutPhoto)}">
+                  <span style="font-family:'Geist Mono',monospace;font-size:10px;color:#767676">
+                    Envie um retrato seu ou qualquer imagem em alta qualidade. Ela aparecerá somente na página "Sobre".
+                  </span>
+                </div>
               </div>
             </div>
 
             <div class="field">
-              <label>TÍTULO DA PÁGINA ABOUT</label>
+              <label>TÍTULO DA PÁGINA "SOBRE"</label>
               <input type="text" name="aboutTitle" value="${esc(s.aboutTitle || '')}">
             </div>
 
             <div class="field">
-              <label>TEXTO BIOGRÁFICO (PÁGINA ABOUT)</label>
+              <label>TEXTO BIOGRÁFICO (PÁGINA "SOBRE")</label>
               <textarea name="aboutText" rows="5">${esc(s.aboutText || '')}</textarea>
             </div>
 
             <div class="field">
               <label>ESPECIALIDADES (SEPARADAS POR VÍRGULA)</label>
               <input type="text" name="aboutSpecialties" value="${esc((s.aboutSpecialties || []).join(', '))}">
+            </div>
+
+            <div class="field">
+              <label>TEXTO DE "CANAIS DIRETOS" (PÁGINA "ENTRE EM CONTATO")</label>
+              <textarea name="contactIntroText" rows="3" placeholder="Ex: Disponível para ensaios fotográficos, cobertura de eventos...">${esc(currentContactIntro)}</textarea>
+            </div>
+          </div>
+
+          <!-- SECTION F: PERSONALIZAR TEXTOS DE TODOS OS BOTÕES & MENUS -->
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ 6. PERSONALIZAR TEXTOS DE TODOS OS BOTÕES & MENUS</h3>
+              <button type="button" class="btn btn-sm" id="btn-reset-labels">RESTAURAR PADRÃO PT-BR</button>
+            </div>
+            <p style="margin:0;font-size:12px;color:#555;line-height:1.5">
+              Personalize livremente o texto de qualquer botão ou item de menu do seu portfólio (topo, menu mobile, barra inferior, filtros, página do álbum, rodapé, contato, player de música e lightbox).
+            </p>
+
+            <span class="mono-title">NAVEGAÇÃO, MENU & BARRA INFERIOR MOBILE</span>
+            <div class="form-grid-3">
+              <div class="field">
+                <label>BOTÃO INÍCIO</label>
+                <input type="text" name="lbl_navHome" value="${esc(lbl.navHome)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO TRABALHOS</label>
+                <input type="text" name="lbl_navWorks" value="${esc(lbl.navWorks)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO SOBRE</label>
+                <input type="text" name="lbl_navAbout" value="${esc(lbl.navAbout)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO CONTATO</label>
+                <input type="text" name="lbl_navContact" value="${esc(lbl.navContact)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO MENU (MOBILE)</label>
+                <input type="text" name="lbl_navMenu" value="${esc(lbl.navMenu)}">
+              </div>
+              <div class="field">
+                <label>ABA WHATSAPP (BARRA MOBILE)</label>
+                <input type="text" name="lbl_navWhatsAppMob" value="${esc(lbl.navWhatsAppMob)}">
+              </div>
+            </div>
+
+            <span class="mono-title">FILTROS & PÁGINA DO ÁLBUM</span>
+            <div class="form-grid-3">
+              <div class="field">
+                <label>BOTÃO FILTRO "TODOS"</label>
+                <input type="text" name="lbl_filterAll" value="${esc(lbl.filterAll)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO VOLTAR AOS TRABALHOS</label>
+                <input type="text" name="lbl_albumBack" value="${esc(lbl.albumBack)}">
+              </div>
+              <div class="field">
+                <label>GRADE: 1 COLUNA</label>
+                <input type="text" name="lbl_gridCol1" value="${esc(lbl.gridCol1)}">
+              </div>
+              <div class="field">
+                <label>GRADE: 2 COLUNAS</label>
+                <input type="text" name="lbl_gridCol2" value="${esc(lbl.gridCol2)}">
+              </div>
+              <div class="field">
+                <label>GRADE: 3 COLUNAS</label>
+                <input type="text" name="lbl_gridCol3" value="${esc(lbl.gridCol3)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO ÁLBUM ANTERIOR</label>
+                <input type="text" name="lbl_albumPrev" value="${esc(lbl.albumPrev)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO PRÓXIMO ÁLBUM</label>
+                <input type="text" name="lbl_albumNext" value="${esc(lbl.albumNext)}">
+              </div>
+            </div>
+
+            <span class="mono-title">RODAPÉ & PÁGINA DE CONTATO</span>
+            <div class="form-grid-3">
+              <div class="field">
+                <label>RODAPÉ: CONTATO</label>
+                <input type="text" name="lbl_footerContact" value="${esc(lbl.footerContact)}">
+              </div>
+              <div class="field">
+                <label>RODAPÉ: TODOS OS ÁLBUNS</label>
+                <input type="text" name="lbl_footerAlbums" value="${esc(lbl.footerAlbums)}">
+              </div>
+              <div class="field">
+                <label>RODAPÉ: SOBRE</label>
+                <input type="text" name="lbl_footerAbout" value="${esc(lbl.footerAbout)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO VOLTAR AO TOPO</label>
+                <input type="text" name="lbl_backToTop" value="${esc(lbl.backToTop)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO ENVIAR MENSAGEM</label>
+                <input type="text" name="lbl_contactSend" value="${esc(lbl.contactSend)}">
+              </div>
+              <div class="field">
+                <label>BOTÃO GRANDE WHATSAPP (CONTATO)</label>
+                <input type="text" name="lbl_contactWhatsApp" value="${esc(lbl.contactWhatsApp)}">
+              </div>
+              <div class="field">
+                <label>LINK WHATSAPP DIRETO (CONTATO)</label>
+                <input type="text" name="lbl_contactWhatsAppDirect" value="${esc(lbl.contactWhatsAppDirect)}">
+              </div>
+            </div>
+
+            <span class="mono-title">PLAYER DE MÚSICA & VISUALIZADOR DE FOTOS (LIGHTBOX)</span>
+            <div class="form-grid-3">
+              <div class="field">
+                <label>PLAYER: TOCAR</label>
+                <input type="text" name="lbl_audioPlay" value="${esc(lbl.audioPlay)}">
+              </div>
+              <div class="field">
+                <label>PLAYER: PAUSAR</label>
+                <input type="text" name="lbl_audioPause" value="${esc(lbl.audioPause)}">
+              </div>
+              <div class="field">
+                <label>PLAYER: PARAR</label>
+                <input type="text" name="lbl_audioStop" value="${esc(lbl.audioStop)}">
+              </div>
+              <div class="field">
+                <label>LIGHTBOX: ZOOM 1:1</label>
+                <input type="text" name="lbl_lightboxZoom" value="${esc(lbl.lightboxZoom)}">
+              </div>
+              <div class="field">
+                <label>LIGHTBOX: AJUSTAR À TELA</label>
+                <input type="text" name="lbl_lightboxFit" value="${esc(lbl.lightboxFit)}">
+              </div>
+              <div class="field">
+                <label>LIGHTBOX: BAIXAR HD</label>
+                <input type="text" name="lbl_lightboxDownload" value="${esc(lbl.lightboxDownload)}">
+              </div>
+              <div class="field">
+                <label>LIGHTBOX: FECHAR</label>
+                <input type="text" name="lbl_lightboxClose" value="${esc(lbl.lightboxClose)}">
+              </div>
             </div>
           </div>
 
@@ -1621,6 +1848,77 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       });
     }
 
+    // Dedicated About Page Photo Upload & Remove Handlers
+    const aboutPhotoFileInput = document.getElementById('about-photo-file-input');
+    const aboutPhotoUrlInput = document.getElementById('about-photo-url-input');
+    const btnRemoveAboutPhoto = document.getElementById('btn-remove-about-photo');
+    const aboutPhotoStatus = document.getElementById('about-photo-status');
+
+    if (aboutPhotoFileInput) {
+      aboutPhotoFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (aboutPhotoStatus) {
+          aboutPhotoStatus.style.color = '#000';
+          aboutPhotoStatus.textContent = '⏳ ENVIANDO FOTO DA PÁGINA SOBRE...';
+        }
+        try {
+          const img = await loadImageFromFile(file);
+          const opt = await createOptimizedImageBlob(img, 2400, 0.93, 'image/webp');
+          const photoId = `about_${Date.now()}`;
+          const uploadRes = await uploadPhotoBlob('about', photoId, 'orig', '.webp', opt.blob);
+          if (!uploadRes.ok) throw new Error(uploadRes.error || 'Falha no upload');
+
+          const newUrl = uploadRes.url;
+          if (aboutPhotoUrlInput) aboutPhotoUrlInput.value = newUrl;
+          const res = await apiFetch('/api/settings', { method: 'PUT', body: { aboutPhoto: newUrl } });
+          state.settings = res.settings;
+
+          const previewImg = document.getElementById('about-photo-preview-img');
+          if (previewImg) {
+            previewImg.src = newUrl;
+          } else {
+            renderCustomizationEditor();
+          }
+          if (aboutPhotoStatus) {
+            aboutPhotoStatus.style.color = '#16a34a';
+            aboutPhotoStatus.textContent = '● FOTO EXCLUSIVA DA PÁGINA SOBRE SALVA!';
+          }
+          if (btnRemoveAboutPhoto) btnRemoveAboutPhoto.style.display = 'inline-block';
+          showToast('Foto da página "Sobre" atualizada com sucesso!');
+        } catch (err) {
+          console.error('About photo upload error:', err);
+          if (aboutPhotoStatus) {
+            aboutPhotoStatus.style.color = '#dc2626';
+            aboutPhotoStatus.textContent = `✕ ERRO NO UPLOAD: ${err.message}`;
+          }
+          showToast(`Erro ao enviar foto: ${err.message}`);
+        }
+      });
+    }
+
+    if (btnRemoveAboutPhoto) {
+      btnRemoveAboutPhoto.addEventListener('click', async () => {
+        if (aboutPhotoUrlInput) aboutPhotoUrlInput.value = '';
+        const res = await apiFetch('/api/settings', { method: 'PUT', body: { aboutPhoto: '' } });
+        state.settings = res.settings;
+        renderCustomizationEditor();
+        showToast('Foto exclusiva removida (usando capa do 1º álbum).');
+      });
+    }
+
+    // Reset all button labels back to Portuguese defaults
+    const btnResetLabels = document.getElementById('btn-reset-labels');
+    if (btnResetLabels) {
+      btnResetLabels.addEventListener('click', () => {
+        Object.entries(DEFAULT_ADMIN_LABELS).forEach(([k, val]) => {
+          const input = form.querySelector(`[name="lbl_${k}"]`);
+          if (input) input.value = val;
+        });
+        showToast('Textos restaurados no formulário — clique em SALVAR para confirmar.');
+      });
+    }
+
     // Form Submit Handler
     const form = document.getElementById('full-customize-form');
     async function saveAllSettings(e) {
@@ -1628,6 +1926,12 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       const fd = new FormData(form);
       const specialtiesRaw = String(fd.get('aboutSpecialties') || '');
       const specialties = specialtiesRaw.split(',').map((x) => x.trim()).filter(Boolean);
+
+      const labelsPayload = {};
+      Object.keys(DEFAULT_ADMIN_LABELS).forEach((k) => {
+        const val = String(fd.get(`lbl_${k}`) || '').trim();
+        labelsPayload[k] = val || DEFAULT_ADMIN_LABELS[k];
+      });
 
       const payload = {
         artistName: fd.get('artistName'),
@@ -1638,9 +1942,12 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
         instagram: fd.get('instagram'),
         instagramUrl: fd.get('instagramUrl'),
         aboutLocation: fd.get('aboutLocation'),
+        aboutPhoto: fd.get('aboutPhoto') || '',
         aboutTitle: fd.get('aboutTitle'),
         aboutText: fd.get('aboutText'),
         aboutSpecialties: specialties,
+        contactIntroText: fd.get('contactIntroText') || '',
+        labels: labelsPayload,
         heroEnabled: form.querySelector('[name="heroEnabled"]').checked,
         heroMarkup: fd.get('heroMarkup'),
         heroAlignment: fd.get('heroAlignment'),

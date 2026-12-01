@@ -90,8 +90,8 @@ export async function onRequest(context) {
     let artistName = settings.artistName || 'Jennifer Sarmento';
     if (/millena/i.test(artistName)) artistName = 'Jennifer Sarmento';
 
-    let pageTitle = settings.pageTitle || `${artistName} | Portfolio`;
-    if (/millena/i.test(pageTitle)) pageTitle = `${artistName} | Portfolio`;
+    let pageTitle = settings.pageTitle || `${artistName} | Portfólio`;
+    if (/millena/i.test(pageTitle) || pageTitle === 'Jennifer Sarmento | Portfolio') pageTitle = `${artistName} | Portfólio`;
 
     let pageDesc = settings.metaDescription || `Portfólio fotográfico e trabalhos visuais de ${artistName}.`;
     if (/millena/i.test(pageDesc)) pageDesc = `Portfólio fotográfico e trabalhos visuais de ${artistName}.`;

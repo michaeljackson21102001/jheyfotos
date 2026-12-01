@@ -169,27 +169,25 @@ a, button {
 /* Mobile Circular Monogram Logo */
 .mobile-monogram {
   display: none;
-  width: 38px;
+  min-width: 38px;
   height: 38px;
-  border-radius: 100px;
+  padding: 0 10px;
+  border-radius: 999px;
   background-color: var(--accent);
   color: var(--bg);
   align-items: center;
   justify-content: center;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
   font-family: "Utara Variable", sans-serif;
-  font-size: 23px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1;
+  white-space: nowrap;
   z-index: 2;
   transition: transform 0.15s ease;
 }
 
 .mobile-monogram:active {
-  transform: translate(-50%, -50%) scale(0.92);
+  transform: scale(0.92);
 }
 
 /* Desktop Nav Links */
@@ -412,23 +410,44 @@ a, button {
 
 @media (max-width: 809.98px) {
   .nav-inner {
-    left: 14px;
-    right: 14px;
+    left: 12px;
+    right: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
   }
   .brand-logo {
     display: none;
   }
-  .mobile-monogram {
-    display: flex;
-  }
+  .nav-inner > nav,
   .nav-links {
     display: none;
   }
   .mobile-menu-trigger {
     display: flex;
+    justify-self: start;
+    max-width: 100%;
+    padding: 6px 2px;
+  }
+  .mobile-menu-trigger .nav-link {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .mobile-monogram {
+    display: flex;
+    justify-self: center;
   }
   .mobile-right-action {
     display: block;
+    justify-self: end;
+    text-align: right;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    padding: 6px 2px;
   }
   .mobile-bottom-nav {
     display: flex;

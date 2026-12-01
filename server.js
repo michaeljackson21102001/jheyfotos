@@ -385,7 +385,8 @@ const server = http.createServer(async (req, res) => {
         ...body,
         theme: { ...(data.settings.theme || {}), ...(body.theme || {}) },
         whatsapp: { ...(data.settings.whatsapp || {}), ...(body.whatsapp || {}) },
-        audio: { ...(data.settings.audio || {}), ...(body.audio || {}) }
+        audio: { ...(data.settings.audio || {}), ...(body.audio || {}) },
+        labels: { ...(data.settings.labels || {}), ...(body.labels || {}) }
       };
       await writeData(data);
       return sendJson(res, 200, { ok: true, settings: data.settings });
