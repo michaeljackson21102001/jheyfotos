@@ -445,7 +445,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     syncTopbarTabs();
     albumsCountEl.textContent = state.albums.length;
     albumListEl.innerHTML = state.albums.map((album, idx) => {
-      const coverSrc = (album.cover && album.cover.src) || (album.photos && album.photos[0] && album.photos[0].src) || '/pics/bCjGDgMa6On8b3RAJv6mz7PS4.png';
+      const coverSrc = (album.cover && album.cover.src) || (album.photos && album.photos[0] && album.photos[0].src) || '/favicon.svg';
       const count = Array.isArray(album.photos) ? album.photos.length : 0;
       const tracksCount = Array.isArray(album.tracks) ? album.tracks.length : 0;
       const isSelected = state.mode === 'album' && state.selectedAlbumId === album.id;
