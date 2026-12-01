@@ -90,7 +90,26 @@
         return `<strong>${esc(seg.text)}</strong>`;
       }).join('');
     }
-    return `<strong>${esc(settings.heroCustomText || "I'M MILLENA, A PHOTOGRAPHER AND VISUAL ARTIST.")}</strong>`;
+    return `<strong>${esc(settings.heroCustomText || "I'M JENNIFER SARMENTO, A PHOTOGRAPHER AND VISUAL ARTIST.")}</strong>`;
+  }
+
+  function sanitizeLegacyDefaults(s = {}) {
+    const out = { ...s };
+    if (/millena/i.test(out.artistName || '')) out.artistName = 'JENNIFER SARMENTO';
+    if (!out.artistMonogram || (out.artistMonogram === 'M' && /jennifer/i.test(out.artistName || 'JENNIFER'))) out.artistMonogram = 'J';
+    if (/millena/i.test(out.pageTitle || '')) out.pageTitle = 'Jennifer Sarmento | Portfolio';
+    if (/millenakras/i.test(out.email || '')) out.email = 'contato@jennifersarmento.com';
+    if (/millenakras/i.test(out.instagram || '')) out.instagram = '@jennifersarmento';
+    if (/millenakras/i.test(out.instagramUrl || '')) out.instagramUrl = 'https://www.instagram.com/jennifersarmento/';
+    if (out.heroMarkup && /millena/i.test(out.heroMarkup)) {
+      out.heroMarkup = out.heroMarkup.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO');
+    }
+    if (Array.isArray(out.heroSegments)) {
+      out.heroSegments = out.heroSegments.map((seg) =>
+        /millena/i.test(seg.text || '') ? { ...seg, text: seg.text.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO') } : seg
+      );
+    }
+    return out;
   }
 
   // Update Header, Footer, Theme & WhatsApp buttons
@@ -112,7 +131,7 @@
 
     if (artistEl && s.artistName) artistEl.textContent = s.artistName;
     if (jobEl && s.jobTitle) jobEl.textContent = s.jobTitle;
-    if (monoEl) monoEl.textContent = s.artistMonogram || (s.artistName ? s.artistName[0] : 'M');
+    if (monoEl) monoEl.textContent = s.artistMonogram || (s.artistName ? s.artistName[0] : 'J');
     if (navCount) navCount.textContent = `[${count}]`;
     if (drawerCount) drawerCount.textContent = `[${count}]`;
     if (mobileCount) mobileCount.textContent = `WORKS [${count}]`;
@@ -402,7 +421,7 @@
       <div class="editorial-page">
         <h1 class="hero-title" style="text-align:left">
           <span class="font-utara"><strong>ABOUT</strong></span>
-          <strong> ${esc(s.artistName || 'MILLENA KRÁS')}</strong>
+          <strong> ${esc(s.artistName || 'JENNIFER SARMENTO')}</strong>
         </h1>
 
         <div class="editorial-grid">
@@ -454,11 +473,11 @@
             <ul class="specialties-list" style="margin-top:12px">
               <li>
                 <span>EMAIL</span>
-                <a href="mailto:${esc(s.email || 'hello@millenakras.com')}" style="text-decoration:underline">${esc(s.email || 'hello@millenakras.com')}</a>
+                <a href="mailto:${esc(s.email || 'contato@jennifersarmento.com')}" style="text-decoration:underline">${esc(s.email || 'contato@jennifersarmento.com')}</a>
               </li>
               <li>
                 <span>INSTAGRAM</span>
-                <a href="${esc(s.instagramUrl || '#')}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(s.instagram || '@millenakras')}</a>
+                <a href="${esc(s.instagramUrl || '#')}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(s.instagram || '@jennifersarmento')}</a>
               </li>
               ${waEnabled ? `
               <li>
@@ -498,7 +517,7 @@
         e.preventDefault();
         const fb = document.getElementById('contact-feedback');
         fb.style.display = 'block';
-        fb.textContent = `▪ THANK YOU! MESSAGE READY FOR ${(s.email || 'HELLO@MILLENAKRAS.COM').toUpperCase()}.`;
+        fb.textContent = `▪ THANK YOU! MESSAGE READY FOR ${(s.email || 'CONTATO@JENNIFERSARMENTO.COM').toUpperCase()}.`;
         form.reset();
       });
     }
@@ -983,7 +1002,7 @@
   async function init() {
     try {
       const data = await fetchPortfolioData();
-      state.settings = data.settings || {};
+      state.settings = sanitizeLegacyDefaults(data.settings || {});
       state.albums = Array.isArray(data.albums) ? data.albums : [];
       syncShell();
       renderRoute();

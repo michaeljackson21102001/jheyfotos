@@ -388,9 +388,28 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     loginScreen.style.display = 'flex';
   }
 
+  function sanitizeLegacyDefaults(s = {}) {
+    const out = { ...s };
+    if (/millena/i.test(out.artistName || '')) out.artistName = 'JENNIFER SARMENTO';
+    if (!out.artistMonogram || (out.artistMonogram === 'M' && /jennifer/i.test(out.artistName || 'JENNIFER'))) out.artistMonogram = 'J';
+    if (/millena/i.test(out.pageTitle || '')) out.pageTitle = 'Jennifer Sarmento | Portfolio';
+    if (/millenakras/i.test(out.email || '')) out.email = 'contato@jennifersarmento.com';
+    if (/millenakras/i.test(out.instagram || '')) out.instagram = '@jennifersarmento';
+    if (/millenakras/i.test(out.instagramUrl || '')) out.instagramUrl = 'https://www.instagram.com/jennifersarmento/';
+    if (out.heroMarkup && /millena/i.test(out.heroMarkup)) {
+      out.heroMarkup = out.heroMarkup.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO');
+    }
+    if (Array.isArray(out.heroSegments)) {
+      out.heroSegments = out.heroSegments.map((seg) =>
+        /millena/i.test(seg.text || '') ? { ...seg, text: seg.text.replace(/MILLENA(\s+KR[AÁ]S)?/gi, 'JENNIFER SARMENTO') } : seg
+      );
+    }
+    return out;
+  }
+
   async function loadPortfolio() {
     const data = await apiFetch('/api/portfolio');
-    state.settings = data.settings || {};
+    state.settings = sanitizeLegacyDefaults(data.settings || {});
     state.albums = Array.isArray(data.albums) ? data.albums : [];
     if (!state.selectedAlbumId && state.albums.length > 0) {
       state.selectedAlbumId = state.albums[0].id;
@@ -1227,7 +1246,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     const audioMaxTracks = Math.max(1, Number(audio.maxTracksPerAlbum) || 3);
     const audioVolPct = Math.round((audio.defaultVolume !== undefined ? Number(audio.defaultVolume) : 0.25) * 100);
 
-    const defaultMarkup = "{I’M} {MILLENA}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.";
+    const defaultMarkup = "{I’M} {JENNIFER SARMENTO}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.";
     const currentMarkup = s.heroMarkup || defaultMarkup;
 
     editorPanel.innerHTML = `
@@ -1455,11 +1474,11 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
             <div class="form-grid">
               <div class="field">
                 <label>NOME DO ARTISTA (LOGO TOPO DESKTOP)</label>
-                <input type="text" name="artistName" value="${esc(s.artistName || 'MILLENA KRÁS')}" required>
+                <input type="text" name="artistName" value="${esc(s.artistName || 'JENNIFER SARMENTO')}" required>
               </div>
               <div class="field">
                 <label>MONOGRAMA (CÍRCULO CENTRAL NO MOBILE)</label>
-                <input type="text" name="artistMonogram" maxlength="2" value="${esc(s.artistMonogram || 'M')}" required>
+                <input type="text" name="artistMonogram" maxlength="2" value="${esc(s.artistMonogram || 'J')}" required>
               </div>
               <div class="field">
                 <label>SUBTÍTULO / PROFISSÃO</label>
@@ -1467,19 +1486,19 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
               </div>
               <div class="field">
                 <label>TÍTULO DA ABA DO NAVEGADOR (SEO)</label>
-                <input type="text" name="pageTitle" value="${esc(s.pageTitle || 'Millena Krás | Portfolio')}">
+                <input type="text" name="pageTitle" value="${esc(s.pageTitle || 'Jennifer Sarmento | Portfolio')}">
               </div>
               <div class="field">
                 <label>E-MAIL DE CONTATO</label>
-                <input type="email" name="email" value="${esc(s.email || 'hello@millenakras.com')}">
+                <input type="email" name="email" value="${esc(s.email || 'contato@jennifersarmento.com')}">
               </div>
               <div class="field">
                 <label>INSTAGRAM (@HANDLE)</label>
-                <input type="text" name="instagram" value="${esc(s.instagram || '@millenakras')}">
+                <input type="text" name="instagram" value="${esc(s.instagram || '@jennifersarmento')}">
               </div>
               <div class="field">
                 <label>LINK COMPLETO DO INSTAGRAM</label>
-                <input type="text" name="instagramUrl" value="${esc(s.instagramUrl || 'https://www.instagram.com/millenakras/')}">
+                <input type="text" name="instagramUrl" value="${esc(s.instagramUrl || 'https://www.instagram.com/jennifersarmento/')}">
               </div>
               <div class="field">
                 <label>LOCALIZAÇÃO / BASE (EXIBIDA EM CONTATO)</label>

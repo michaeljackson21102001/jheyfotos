@@ -448,7 +448,7 @@
     }
   ],
   "settings": {
-    "email": "hello@millenakras.com",
+    "email": "contato@jennifersarmento.com",
     "theme": {
       "bgColor": "#ffffff",
       "textColor": "#000000",
@@ -471,11 +471,11 @@
       "floatingStyle": "brutalist"
     },
     "aboutText": "Visual artist and concert photographer focused on translating high-energy stage performances, intimate tour moments, and sonic aesthetics into striking visual narratives.\n\nEvery album in this portfolio is preserved in ultra-high resolution, allowing you to experience the grain, lighting, and raw emotion of each frame in full detail across desktop and mobile.",
-    "instagram": "@millenakras",
-    "pageTitle": "Millena Krás | Portfolio",
+    "instagram": "@jennifersarmento",
+    "pageTitle": "Jennifer Sarmento | Portfolio",
     "aboutTitle": "CAPTURING THE RAW ATMOSPHERE OF LIVE SHOWS & VISUAL CULTURE.",
-    "artistName": "MILLENA KRÁS",
-    "heroMarkup": "{I’M} {MILLENA}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.",
+    "artistName": "JENNIFER SARMENTO",
+    "heroMarkup": "{I’M} {JENNIFER SARMENTO}, A PHOTOGRAPHER AND VISUAL ARTIST DRAWN TO {MUSIC}, {MOVEMENT} AND THE {ENERGY} OF LIVE MOMENTS. I *LOVE* EXPLORE THE ATMOSPHERE, {EMOTION} AND {RAW} ENERGY THAT SURROUND {LIVE MUSIC}.",
     "heroEnabled": true,
     "heroSegments": [
       {
@@ -488,7 +488,7 @@
       },
       {
         "font": "utara",
-        "text": "MILLENA"
+        "text": "JENNIFER SARMENTO"
       },
       {
         "font": "inter",
@@ -551,11 +551,11 @@
         "text": "."
       }
     ],
-    "instagramUrl": "https://www.instagram.com/millenakras/",
+    "instagramUrl": "https://www.instagram.com/jennifersarmento/",
     "aboutLocation": "Brazil / Worldwide",
     "heroAlignment": "justify",
-    "artistMonogram": "M",
-    "metaDescription": "Sharing my photography and visuals works.",
+    "artistMonogram": "J",
+    "metaDescription": "Portfólio fotográfico e trabalhos visuais de Jennifer Sarmento.",
     "aboutSpecialties": [
       "Concert Photography",
       "Tour Documentation",
