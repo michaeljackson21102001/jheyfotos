@@ -698,6 +698,441 @@
     }
 
     /* =========================================================
+       ANALYTICS / MÉTRICAS DASHBOARD STYLES
+       ========================================================= */
+    .analytics-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border: 2px solid #000;
+      background: #fafafa;
+    }
+    .analytics-pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .analytics-pill {
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      padding: 8px 12px;
+      border: 1.5px solid #000;
+      background: #fff;
+      color: #000;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .analytics-pill.active {
+      background: #000;
+      color: #fff;
+    }
+    .analytics-period-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .analytics-period-label {
+      font-family: "Geist Mono", monospace;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      min-width: 160px;
+      text-align: center;
+      padding: 6px 10px;
+      border: 1.5px solid #000;
+      background: #fff;
+    }
+    .analytics-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      border: 2px solid #000;
+      padding: 16px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+    .kpi-card.kpi-dark {
+      background: #000;
+      color: #fff;
+    }
+    .kpi-card.kpi-dark .kpi-label,
+    .kpi-card.kpi-dark .kpi-sub {
+      color: #bdbdbd;
+    }
+    .kpi-label {
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--gray);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .kpi-value {
+      font-family: "Inter Display", "Geist", sans-serif;
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .kpi-sub {
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      color: var(--gray);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .kpi-delta {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid currentColor;
+    }
+    .kpi-delta.up {
+      color: #15803d;
+      background: #dcfce7;
+      border-color: #15803d;
+    }
+    .kpi-delta.down {
+      color: #b91c1c;
+      background: #fee2e2;
+      border-color: #b91c1c;
+    }
+    .kpi-delta.flat {
+      color: #555;
+      background: #f3f4f6;
+      border-color: #999;
+    }
+
+    /* Weekday Bar Chart (Dom -> Sáb) */
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 1.5px solid #000;
+      vertical-align: middle;
+      margin-right: 5px;
+    }
+    .legend-dot.total { background: #000; }
+    .legend-dot.unique {
+      background: repeating-linear-gradient(
+        -45deg,
+        #fff,
+        #fff 3px,
+        #000 3px,
+        #000 5px
+      );
+    }
+    .weekday-chart-wrap {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      align-items: end;
+      height: 250px;
+      padding: 28px 8px 8px;
+      border-bottom: 2px solid #000;
+      background:
+        repeating-linear-gradient(
+          to top,
+          transparent 0,
+          transparent 48px,
+          rgba(0, 0, 0, 0.06) 48px,
+          rgba(0, 0, 0, 0.06) 49px
+        );
+    }
+    .weekday-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+      min-width: 0;
+    }
+    .weekday-bars {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      min-height: 0;
+    }
+    .w-bar-slot {
+      flex: 1;
+      max-width: 30px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      position: relative;
+    }
+    .w-bar-val {
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      line-height: 1;
+    }
+    .w-bar {
+      width: 100%;
+      min-height: 3px;
+      border: 1.5px solid #000;
+      transition: height 0.3s ease;
+    }
+    .w-bar.bar-total {
+      background: #000;
+    }
+    .w-bar.bar-unique {
+      background: repeating-linear-gradient(
+        -45deg,
+        #ffffff,
+        #ffffff 4px,
+        #000000 4px,
+        #000000 6px
+      );
+    }
+    .weekday-col.is-peak .w-bar.bar-total {
+      background: #16a34a;
+      border-color: #000;
+    }
+    .weekday-label {
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 3px 6px;
+      white-space: nowrap;
+    }
+    .weekday-col.is-peak .weekday-label {
+      background: #000;
+      color: #fff;
+    }
+    .weekday-sub {
+      font-family: "Geist Mono", monospace;
+      font-size: 9px;
+      color: var(--gray);
+      text-align: center;
+    }
+
+    /* Daily Timeline Trend Chart */
+    .timeline-scroll {
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .timeline-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 140px;
+      min-width: 100%;
+      padding-top: 22px;
+      border-bottom: 2px solid #000;
+    }
+    .tl-col {
+      flex: 1;
+      min-width: 18px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 3px;
+    }
+    .tl-val {
+      font-family: "Geist Mono", monospace;
+      font-size: 9px;
+      color: var(--gray);
+    }
+    .tl-bar {
+      width: 100%;
+      background: #000;
+      min-height: 2px;
+      transition: height 0.25s ease;
+    }
+    .tl-bar.zero {
+      background: #e5e5e5;
+    }
+    .tl-lbl {
+      font-family: "Geist Mono", monospace;
+      font-size: 9px;
+      color: #000;
+    }
+
+    /* Complementary Insight Grids */
+    .analytics-two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rank-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border: 1.5px solid #000;
+      background: #fafafa;
+    }
+    .rank-thumb {
+      width: 38px;
+      height: 48px;
+      object-fit: cover;
+      border: 1.5px solid #000;
+      background: #eee;
+      flex-shrink: 0;
+    }
+    .rank-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .rank-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .rank-title-row span:first-child {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rank-stats {
+      font-family: "Geist Mono", monospace;
+      font-size: 11px;
+      color: var(--gray);
+      white-space: nowrap;
+    }
+    .mini-bar-track {
+      width: 100%;
+      height: 8px;
+      border: 1px solid #000;
+      background: #fff;
+    }
+    .mini-bar-fill {
+      height: 100%;
+      background: #000;
+    }
+    .device-split-bar {
+      display: flex;
+      width: 100%;
+      height: 22px;
+      border: 2px solid #000;
+      overflow: hidden;
+    }
+    .device-seg-mob {
+      background: #000;
+      color: #fff;
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .device-seg-desk {
+      background: #fff;
+      color: #000;
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .shifts-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .shift-box {
+      border: 1.5px solid #000;
+      padding: 10px 8px;
+      text-align: center;
+      background: #fafafa;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .shift-box.peak {
+      background: #000;
+      color: #fff;
+    }
+    .shift-box.peak span {
+      color: #ccc;
+    }
+    .shift-box strong {
+      font-family: "Inter Display", sans-serif;
+      font-size: 20px;
+    }
+    .shift-box span {
+      font-family: "Geist Mono", monospace;
+      font-size: 9px;
+      text-transform: uppercase;
+      color: var(--gray);
+    }
+    .recent-feed {
+      display: flex;
+      flex-direction: column;
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1.5px solid #000;
+    }
+    .recent-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-bottom: 1px solid #e5e5e5;
+      font-size: 12px;
+    }
+    .recent-item:last-child { border-bottom: none; }
+    .recent-meta {
+      font-family: "Geist Mono", monospace;
+      font-size: 10px;
+      color: var(--gray);
+      white-space: nowrap;
+    }
+    .mobile-topbar-site-link {
+      display: none;
+    }
+
+    /* =========================================================
        MOBILE APP-LIKE ADMIN RESPONSIVENESS (< 900px)
        ========================================================= */
     @media (max-width: 900px) {
@@ -720,6 +1155,39 @@
       }
       .topbar-actions {
         display: none; /* Replaced by the thumb-friendly bottom app bar on mobile */
+      }
+      .mobile-topbar-site-link {
+        display: inline-flex;
+      }
+      .analytics-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .kpi-value {
+        font-size: 26px;
+      }
+      .analytics-two-col {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .weekday-chart-wrap {
+        height: 210px;
+        gap: 5px;
+        padding: 24px 2px 6px;
+      }
+      .weekday-label {
+        font-size: 9px;
+        padding: 2px 3px;
+      }
+      .w-bar-val {
+        font-size: 9px;
+      }
+      .shifts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .analytics-period-label {
+        min-width: 0;
+        flex: 1;
+        font-size: 11px;
       }
       .admin-bottom-nav.visible {
         display: flex;
@@ -824,11 +1292,13 @@
   <header class="admin-topbar">
     <div class="admin-brand">
       <strong>STUDIO ADMIN — PORTFOLIO MANAGER</strong>
-      <span>ÁLBUNS 4K WEBP · PERSONALIZAÇÃO DE CORES, FRASES DO TOPO, WHATSAPP & SUPABASE</span>
+      <span>ÁLBUNS 4K WEBP · MÉTRICAS & CLIQUES · PERSONALIZAÇÃO COMPLETA & SUPABASE</span>
     </div>
+    <a href="/" target="_blank" class="btn btn-sm mobile-topbar-site-link">↗ VER SITE</a>
     <div class="topbar-actions">
       <button type="button" class="btn" id="btn-tab-albums">📷 ÁLBUNS & FOTOS</button>
-      <button type="button" class="btn" id="btn-tab-customize">🎨 PERSONALIZAR SITE INTEIRO</button>
+      <button type="button" class="btn" id="btn-tab-analytics">📊 MÉTRICAS & CLIQUES</button>
+      <button type="button" class="btn" id="btn-tab-customize">🎨 PERSONALIZAR SITE</button>
       <button type="button" class="btn" id="btn-tab-supabase">⚡ SUPABASE CLOUD</button>
       <a href="/" target="_blank" class="btn">↗ VER SITE AO VIVO</a>
     </div>
@@ -877,18 +1347,18 @@
       <svg viewBox="0 0 24 24"><path d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/></svg>
       <span>FOTOS</span>
     </button>
+    <button type="button" class="admin-mob-tab" id="mob-admin-analytics">
+      <svg viewBox="0 0 24 24"><path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/></svg>
+      <span>MÉTRICAS</span>
+    </button>
     <button type="button" class="admin-mob-tab" id="mob-admin-customize">
       <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
-      <span> VISUAL</span>
+      <span>VISUAL</span>
     </button>
     <button type="button" class="admin-mob-tab" id="mob-admin-supabase">
       <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
-      <span>SUPABASE</span>
+      <span>NUVEM</span>
     </button>
-    <a href="/" target="_blank" class="admin-mob-tab">
-      <svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
-      <span>VER SITE</span>
-    </a>
   </nav>
 
   <div class="toast" id="admin-toast"></div>

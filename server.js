@@ -30,6 +30,7 @@ loadEnvFile('.env');
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '652213';
 const DATA_FILE = path.join(__dirname, 'data', 'portfolio.json');
+const ANALYTICS_FILE = path.join(__dirname, 'data', 'analytics.json');
 const SUPABASE_CONFIG_FILE = path.join(__dirname, 'data', 'supabase.config.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const UPLOADS_DIR = path.join(PUBLIC_DIR, 'uploads');
@@ -175,6 +176,169 @@ async function writeData(data) {
   }
 }
 
+function emptyAnalytics() {
+  return { version: 1, days: {}, recent: [] };
+}
+
+function readLocalAnalytics() {
+  try {
+    const raw = fs.readFileSync(ANALYTICS_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? { version: 1, days: parsed.days || {}, recent: Array.isArray(parsed.recent) ? parsed.recent : [] } : emptyAnalytics();
+  } catch (err) {
+    return emptyAnalytics();
+  }
+}
+
+function writeLocalAnalytics(analytics) {
+  try {
+    fs.writeFileSync(ANALYTICS_FILE, JSON.stringify(analytics, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Local analytics write skipped:', err.message);
+  }
+}
+
+async function readAnalytics() {
+  const sb = getSupabaseConfig();
+  if (sb.enabled) {
+    try {
+      const res = await fetch(`${sb.url}/rest/v1/portfolio_store?id=eq.analytics&select=data`, {
+        headers: { 'apikey': sb.key, 'Authorization': `Bearer ${sb.key}` }
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].data && typeof rows[0].data === 'object') {
+          const d = rows[0].data;
+          return { version: 1, days: d.days || {}, recent: Array.isArray(d.recent) ? d.recent : [] };
+        }
+      }
+    } catch (err) {
+      console.warn('Supabase analytics read fallback:', err.message);
+    }
+  }
+  return readLocalAnalytics();
+}
+
+async function writeAnalytics(analytics) {
+  writeLocalAnalytics(analytics);
+  const sb = getSupabaseConfig();
+  if (sb.enabled) {
+    try {
+      await fetch(`${sb.url}/rest/v1/portfolio_store`, {
+        method: 'POST',
+        headers: {
+          'apikey': sb.key,
+          'Authorization': `Bearer ${sb.key}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: 'analytics',
+          data: analytics,
+          updated_at: new Date().toISOString()
+        })
+      });
+    } catch (err) {
+      console.error('Supabase analytics sync error:', err.message);
+    }
+  }
+}
+
+function mergeAnalyticsEvents(store, events = []) {
+  const data = store && typeof store === 'object' ? store : emptyAnalytics();
+  if (!data.days || typeof data.days !== 'object') data.days = {};
+  if (!Array.isArray(data.recent)) data.recent = [];
+
+  for (const ev of events) {
+    if (!ev || typeof ev !== 'object') continue;
+    const dayKey = /^\d{4}-\d{2}-\d{2}$/.test(ev.day || '') ? ev.day : new Date().toISOString().slice(0, 10);
+    if (!data.days[dayKey]) {
+      data.days[dayKey] = {
+        total: 0,
+        visitors: [],
+        overflowUnique: 0,
+        mobile: 0,
+        desktop: 0,
+        whatsapp: 0,
+        instagram: 0,
+        email: 0,
+        contactForm: 0,
+        lightbox: 0,
+        audio: 0,
+        albums: {},
+        albumVisitors: {},
+        pages: {},
+        referrers: {},
+        hours: new Array(24).fill(0)
+      };
+    }
+    const bucket = data.days[dayKey];
+    if (!Array.isArray(bucket.visitors)) bucket.visitors = [];
+    if (!Array.isArray(bucket.hours) || bucket.hours.length !== 24) bucket.hours = new Array(24).fill(0);
+    if (!bucket.albums) bucket.albums = {};
+    if (!bucket.albumVisitors) bucket.albumVisitors = {};
+    if (!bucket.pages) bucket.pages = {};
+    if (!bucket.referrers) bucket.referrers = {};
+
+    bucket.total = (bucket.total || 0) + 1;
+
+    const vid = String(ev.vid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12);
+    if (vid && !bucket.visitors.includes(vid)) {
+      if (bucket.visitors.length < 2500) bucket.visitors.push(vid);
+      else bucket.overflowUnique = (bucket.overflowUnique || 0) + 1;
+    }
+
+    if (ev.device === 'mobile') bucket.mobile = (bucket.mobile || 0) + 1;
+    else bucket.desktop = (bucket.desktop || 0) + 1;
+
+    const hour = Number(ev.hour);
+    if (Number.isInteger(hour) && hour >= 0 && hour < 24) {
+      bucket.hours[hour] = (bucket.hours[hour] || 0) + 1;
+    }
+
+    const ref = String(ev.ref || 'Direto').slice(0, 40);
+    if (ev.type === 'page_view' || ev.type === 'album_open') {
+      bucket.referrers[ref] = (bucket.referrers[ref] || 0) + 1;
+    }
+
+    if (ev.type === 'whatsapp_click') bucket.whatsapp = (bucket.whatsapp || 0) + 1;
+    if (ev.type === 'instagram_click') bucket.instagram = (bucket.instagram || 0) + 1;
+    if (ev.type === 'email_click') bucket.email = (bucket.email || 0) + 1;
+    if (ev.type === 'contact_form') bucket.contactForm = (bucket.contactForm || 0) + 1;
+    if (ev.type === 'photo_lightbox') bucket.lightbox = (bucket.lightbox || 0) + 1;
+    if (ev.type === 'audio_play') bucket.audio = (bucket.audio || 0) + 1;
+
+    if (ev.albumSlug) {
+      const slug = String(ev.albumSlug).slice(0, 80);
+      if (ev.type === 'album_open') {
+        bucket.albums[slug] = (bucket.albums[slug] || 0) + 1;
+        if (vid) {
+          if (!Array.isArray(bucket.albumVisitors[slug])) bucket.albumVisitors[slug] = [];
+          if (!bucket.albumVisitors[slug].includes(vid) && bucket.albumVisitors[slug].length < 1000) {
+            bucket.albumVisitors[slug].push(vid);
+          }
+        }
+      }
+    }
+
+    if (ev.path) {
+      const p = String(ev.path).slice(0, 80);
+      bucket.pages[p] = (bucket.pages[p] || 0) + 1;
+    }
+
+    data.recent.unshift({
+      ts: ev.ts || new Date().toISOString(),
+      type: String(ev.type || 'click').slice(0, 30),
+      label: String(ev.label || ev.path || '/').slice(0, 80),
+      device: ev.device === 'mobile' ? 'mobile' : 'desktop',
+      ref
+    });
+  }
+
+  if (data.recent.length > 40) data.recent = data.recent.slice(0, 40);
+  return data;
+}
+
 function sendJson(res, status, payload) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -313,6 +477,32 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/portfolio' && req.method === 'GET') {
       const data = await readData();
       return sendJson(res, 200, data);
+    }
+
+    // Public Click & Analytics Tracking
+    if (pathname === '/api/analytics/track' && req.method === 'POST') {
+      const body = await parseJsonBody(req, 1024 * 1024);
+      const events = Array.isArray(body.events) ? body.events.slice(0, 30) : (body.type ? [body] : []);
+      if (events.length > 0) {
+        const current = await readAnalytics();
+        const updated = mergeAnalyticsEvents(current, events);
+        await writeAnalytics(updated);
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Admin Analytics Read & Reset
+    if (pathname === '/api/analytics' && req.method === 'GET') {
+      if (!isAuthorized(req)) return sendJson(res, 401, { error: 'Não autorizado' });
+      const analytics = await readAnalytics();
+      return sendJson(res, 200, { ok: true, analytics });
+    }
+
+    if (pathname === '/api/analytics' && req.method === 'DELETE') {
+      if (!isAuthorized(req)) return sendJson(res, 401, { error: 'Não autorizado' });
+      const fresh = emptyAnalytics();
+      await writeAnalytics(fresh);
+      return sendJson(res, 200, { ok: true, analytics: fresh });
     }
 
     // Auth Login

@@ -620,6 +620,7 @@
     if (form) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
+        trackEvent('contact_form', { path: '/contact', label: 'Enviou formulário de contato' }, true);
         const fb = document.getElementById('contact-feedback');
         fb.style.display = 'block';
         fb.textContent = `▪ OBRIGADO! MENSAGEM PRONTA PARA ${(s.email || 'CONTATO@JENNIFERSARMENTO.COM').toUpperCase()}.`;
@@ -652,6 +653,10 @@
     lbOverlay.classList.add('open');
     document.body.style.overflow = 'hidden';
     updateLightboxSlide();
+    trackEvent('photo_lightbox', {
+      path: window.location.pathname,
+      label: `Ampliou foto HD — ${albumTitle || 'Portfólio'}`
+    });
   }
 
   function closeLightbox() {
@@ -870,6 +875,7 @@
     audioState.lastVolume = defaultVol;
     audioState.userStopped = false;
     audioState.waitingForGesture = false;
+    audioState.trackedPlay = false;
 
     audioTag.volume = defaultVol;
     audioTag.muted = false;
@@ -902,7 +908,17 @@
         audioProgressFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
       }
     });
-    audioTag.addEventListener('play', syncAudioUI);
+    audioTag.addEventListener('play', () => {
+      syncAudioUI();
+      if (audioState.albumId && !audioState.trackedPlay) {
+        audioState.trackedPlay = true;
+        trackEvent('audio_play', {
+          path: window.location.pathname,
+          albumSlug: audioState.albumId,
+          label: `Ouviu trilha sonora — ${audioState.albumId}`
+        });
+      }
+    });
     audioTag.addEventListener('pause', syncAudioUI);
     audioTag.addEventListener('ended', () => {
       if (audioState.tracks.length > 1) {
@@ -1021,6 +1037,18 @@
   }
 
   document.addEventListener('click', (e) => {
+    const extLink = e.target.closest('a[href]');
+    if (extLink) {
+      const href = extLink.getAttribute('href') || '';
+      if (href.includes('wa.me') || href.includes('whatsapp.com')) {
+        trackEvent('whatsapp_click', { path: window.location.pathname, label: 'Clicou no WhatsApp' }, true);
+      } else if (href.includes('instagram.com')) {
+        trackEvent('instagram_click', { path: window.location.pathname, label: 'Clicou no Instagram' }, true);
+      } else if (href.startsWith('mailto:')) {
+        trackEvent('email_click', { path: window.location.pathname, label: 'Clicou no E-mail' }, true);
+      }
+    }
+
     const routeEl = e.target.closest('[data-route]');
     if (routeEl) {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -1055,26 +1083,282 @@
     if (path === '/' || path === '/index.html') {
       stopAndHideAudioPlayer();
       renderHome(false);
+      trackEvent('page_view', { path: '/', label: 'Visitou Início (Home)' });
     } else if (path === '/works') {
       stopAndHideAudioPlayer();
       renderHome(true);
+      trackEvent('page_view', { path: '/works', label: 'Abriu Trabalhos' });
     } else if (path.startsWith('/works/')) {
       const slug = decodeURIComponent(path.replace('/works/', ''));
       renderAlbumDetail(slug);
+      const album = state.albums.find((a) => a.slug === slug || a.id === slug);
+      if (album) {
+        trackEvent('album_open', {
+          path: `/works/${album.slug}`,
+          albumSlug: album.slug,
+          label: `Abriu álbum "${album.title}"`
+        });
+      }
     } else if (path === '/about') {
       stopAndHideAudioPlayer();
       renderAbout();
+      trackEvent('page_view', { path: '/about', label: 'Visitou Sobre' });
     } else if (path === '/contact') {
       stopAndHideAudioPlayer();
       renderContact();
+      trackEvent('page_view', { path: '/contact', label: 'Visitou Contato' });
     } else {
       stopAndHideAudioPlayer();
       renderHome(false);
+      trackEvent('page_view', { path: '/', label: 'Visitou Início (Home)' });
     }
   }
 
   const SUPABASE_URL = 'https://vrnzypluiwgktqkjekrt.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZybnp5cGx1aXdna3Rxa2pla3J0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzE3NTUsImV4cCI6MjExMTY0Nzc1NX0.reWv-OHYb18zGWoBloZHX_2AgPq1Mpbpm_Kj_7DLqHY';
+
+  // =========================================================
+  // ANALYTICS & CLICK TRACKER (Local Node + Supabase Cloud)
+  // =========================================================
+  let hasLocalNodeApi = false;
+  const analyticsQueue = [];
+  let analyticsFlushTimer = null;
+  let analyticsFlushing = false;
+
+  function getOrCreateVisitorId() {
+    try {
+      let vid = localStorage.getItem('pf_vid');
+      if (!vid || vid.length < 6) {
+        vid = (Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6)).slice(0, 8);
+        localStorage.setItem('pf_vid', vid);
+      }
+      return vid;
+    } catch (e) {
+      return 'anon_' + Math.random().toString(36).slice(2, 6);
+    }
+  }
+
+  function detectReferrerSource() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const utm = params.get('utm_source') || params.get('ref');
+      if (utm) {
+        const u = utm.toLowerCase();
+        if (u.includes('insta')) return 'Instagram';
+        if (u.includes('whats') || u.includes('wpp')) return 'WhatsApp';
+        if (u.includes('google')) return 'Google';
+        if (u.includes('tiktok')) return 'TikTok';
+        if (u.includes('face') || u.includes('fb')) return 'Facebook';
+        return utm.slice(0, 24);
+      }
+      const ref = document.referrer || '';
+      if (!ref) return 'Direto';
+      const host = new URL(ref).hostname.toLowerCase().replace(/^www\./, '');
+      if (host === window.location.hostname.toLowerCase().replace(/^www\./, '')) return 'Direto';
+      if (host.includes('instagram') || host === 'l.instagram.com') return 'Instagram';
+      if (host.includes('whatsapp') || host.includes('wa.me')) return 'WhatsApp';
+      if (host.includes('google.')) return 'Google';
+      if (host.includes('facebook') || host.includes('fb.com') || host === 'l.facebook.com' || host === 'm.facebook.com') return 'Facebook';
+      if (host.includes('tiktok')) return 'TikTok';
+      if (host.includes('pinterest')) return 'Pinterest';
+      if (host.includes('youtube') || host.includes('youtu.be')) return 'YouTube';
+      if (host.includes('t.co') || host.includes('twitter') || host.includes('x.com')) return 'X / Twitter';
+      return host.slice(0, 30) || 'Direto';
+    } catch (e) {
+      return 'Direto';
+    }
+  }
+
+  const SESSION_REFERRER = detectReferrerSource();
+
+  function getLocalDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function shouldIgnoreAnalytics() {
+    try {
+      if (localStorage.getItem('pf_ignore_analytics') === '1') return true;
+      const ua = (navigator.userAgent || '').toLowerCase();
+      if (/bot|crawler|spider|headless|lighthouse|facebookexternalhit|whatsapp|instagram/i.test(ua) && !/mobile|android|iphone/i.test(ua)) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function mergeClientEvents(store, events) {
+    const data = store && typeof store === 'object' ? store : { version: 1, days: {}, recent: [] };
+    if (!data.days || typeof data.days !== 'object') data.days = {};
+    if (!Array.isArray(data.recent)) data.recent = [];
+
+    events.forEach((ev) => {
+      const dayKey = ev.day || getLocalDateKey();
+      if (!data.days[dayKey]) {
+        data.days[dayKey] = {
+          total: 0,
+          visitors: [],
+          overflowUnique: 0,
+          mobile: 0,
+          desktop: 0,
+          whatsapp: 0,
+          instagram: 0,
+          email: 0,
+          contactForm: 0,
+          lightbox: 0,
+          audio: 0,
+          albums: {},
+          albumVisitors: {},
+          pages: {},
+          referrers: {},
+          hours: new Array(24).fill(0)
+        };
+      }
+      const b = data.days[dayKey];
+      if (!Array.isArray(b.visitors)) b.visitors = [];
+      if (!Array.isArray(b.hours) || b.hours.length !== 24) b.hours = new Array(24).fill(0);
+      if (!b.albums) b.albums = {};
+      if (!b.albumVisitors) b.albumVisitors = {};
+      if (!b.pages) b.pages = {};
+      if (!b.referrers) b.referrers = {};
+
+      b.total = (b.total || 0) + 1;
+      if (ev.vid && !b.visitors.includes(ev.vid)) {
+        if (b.visitors.length < 2500) b.visitors.push(ev.vid);
+        else b.overflowUnique = (b.overflowUnique || 0) + 1;
+      }
+      if (ev.device === 'mobile') b.mobile = (b.mobile || 0) + 1;
+      else b.desktop = (b.desktop || 0) + 1;
+
+      if (Number.isInteger(ev.hour) && ev.hour >= 0 && ev.hour < 24) {
+        b.hours[ev.hour] = (b.hours[ev.hour] || 0) + 1;
+      }
+      const ref = ev.ref || 'Direto';
+      if (ev.type === 'page_view' || ev.type === 'album_open') {
+        b.referrers[ref] = (b.referrers[ref] || 0) + 1;
+      }
+      if (ev.type === 'whatsapp_click') b.whatsapp = (b.whatsapp || 0) + 1;
+      if (ev.type === 'instagram_click') b.instagram = (b.instagram || 0) + 1;
+      if (ev.type === 'email_click') b.email = (b.email || 0) + 1;
+      if (ev.type === 'contact_form') b.contactForm = (b.contactForm || 0) + 1;
+      if (ev.type === 'photo_lightbox') b.lightbox = (b.lightbox || 0) + 1;
+      if (ev.type === 'audio_play') b.audio = (b.audio || 0) + 1;
+
+      if (ev.albumSlug && ev.type === 'album_open') {
+        b.albums[ev.albumSlug] = (b.albums[ev.albumSlug] || 0) + 1;
+        if (ev.vid) {
+          if (!Array.isArray(b.albumVisitors[ev.albumSlug])) b.albumVisitors[ev.albumSlug] = [];
+          if (!b.albumVisitors[ev.albumSlug].includes(ev.vid) && b.albumVisitors[ev.albumSlug].length < 1000) {
+            b.albumVisitors[ev.albumSlug].push(ev.vid);
+          }
+        }
+      }
+      if (ev.path) {
+        b.pages[ev.path] = (b.pages[ev.path] || 0) + 1;
+      }
+      data.recent.unshift({
+        ts: ev.ts,
+        type: ev.type,
+        label: ev.label || ev.path || '/',
+        device: ev.device,
+        ref
+      });
+    });
+
+    if (data.recent.length > 40) data.recent = data.recent.slice(0, 40);
+    return data;
+  }
+
+  async function flushAnalytics(useKeepalive = false) {
+    if (analyticsFlushing || analyticsQueue.length === 0) return;
+    const batch = analyticsQueue.splice(0, 30);
+    analyticsFlushing = true;
+
+    try {
+      if (hasLocalNodeApi) {
+        const res = await fetch('/api/analytics/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ events: batch }),
+          keepalive: useKeepalive
+        });
+        if (res.ok) {
+          analyticsFlushing = false;
+          if (analyticsQueue.length > 0) flushAnalytics(false);
+          return;
+        }
+      }
+
+      // Direct Supabase Cloud Analytics (Cloudflare Pages compatible)
+      let current = { version: 1, days: {}, recent: [] };
+      const getRes = await fetch(`${SUPABASE_URL}/rest/v1/portfolio_store?id=eq.analytics&select=data`, {
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      if (getRes.ok) {
+        const rows = await getRes.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].data) {
+          current = rows[0].data;
+        }
+      }
+      const updated = mergeClientEvents(current, batch);
+      await fetch(`${SUPABASE_URL}/rest/v1/portfolio_store`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: 'analytics',
+          data: updated,
+          updated_at: new Date().toISOString()
+        }),
+        keepalive: useKeepalive
+      });
+    } catch (e) {
+      // Silently ignore analytics network failures
+    } finally {
+      analyticsFlushing = false;
+      if (analyticsQueue.length > 0) {
+        setTimeout(() => flushAnalytics(false), 600);
+      }
+    }
+  }
+
+  function trackEvent(type, meta = {}, immediate = false) {
+    if (shouldIgnoreAnalytics()) return;
+    const now = new Date();
+    const isMobile = window.innerWidth <= 809 || /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '');
+    analyticsQueue.push({
+      type,
+      path: meta.path || window.location.pathname,
+      albumSlug: meta.albumSlug || '',
+      label: meta.label || '',
+      vid: getOrCreateVisitorId(),
+      device: isMobile ? 'mobile' : 'desktop',
+      ref: SESSION_REFERRER,
+      day: getLocalDateKey(now),
+      hour: now.getHours(),
+      ts: now.toISOString()
+    });
+
+    clearTimeout(analyticsFlushTimer);
+    if (immediate) {
+      flushAnalytics(true);
+    } else {
+      analyticsFlushTimer = setTimeout(() => flushAnalytics(false), 850);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushAnalytics(true);
+  });
 
   async function fetchPortfolioData() {
     // 1. Try local Node API first (if running via node server.js)
@@ -1084,6 +1368,7 @@
       if (apiRes.ok && ct.includes('application/json')) {
         const data = await apiRes.json();
         if (data && Array.isArray(data.albums) && data.albums.length > 0) {
+          hasLocalNodeApi = true;
           return data;
         }
       }

@@ -41,9 +41,15 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     settings: {},
     albums: [],
     selectedAlbumId: null,
-    mode: 'album', // 'album' | 'customize' | 'supabase'
+    mode: 'album', // 'album' | 'analytics' | 'customize' | 'supabase'
     uploadOptimizationMode: 'webp4k', // 'webp4k' | 'webp6k' | 'original'
-    supabaseConfig: { ...getBrowserSbConfig(), hasKey: true, keyMasked: 'eyJhbGciOiJI..._7DLqHY', sqlScript: DEFAULT_SQL_SCRIPT }
+    supabaseConfig: { ...getBrowserSbConfig(), hasKey: true, keyMasked: 'eyJhbGciOiJI..._7DLqHY', sqlScript: DEFAULT_SQL_SCRIPT },
+    analytics: { version: 1, days: {}, recent: [] },
+    analyticsFilter: {
+      mode: 'week', // 'week' | 'month' | '30d' | 'all'
+      offset: 0, // 0 = current week/month, -1 = previous, etc.
+      metric: 'both' // 'both' | 'total' | 'unique'
+    }
   };
 
   const loginScreen = document.getElementById('login-screen');
@@ -54,12 +60,14 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
   const toastEl = document.getElementById('admin-toast');
 
   const tabAlbumsBtn = document.getElementById('btn-tab-albums');
+  const tabAnalyticsBtn = document.getElementById('btn-tab-analytics');
   const tabCustomizeBtn = document.getElementById('btn-tab-customize');
   const tabSupabaseBtn = document.getElementById('btn-tab-supabase');
 
   const adminBottomNav = document.getElementById('admin-bottom-nav');
   const mobAdminAlbums = document.getElementById('mob-admin-albums');
   const mobAdminUpload = document.getElementById('mob-admin-upload');
+  const mobAdminAnalytics = document.getElementById('mob-admin-analytics');
   const mobAdminCustomize = document.getElementById('mob-admin-customize');
   const mobAdminSupabase = document.getElementById('mob-admin-supabase');
 
@@ -92,11 +100,13 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
 
   function syncTopbarTabs() {
     tabAlbumsBtn.classList.toggle('active-tab', state.mode === 'album');
+    if (tabAnalyticsBtn) tabAnalyticsBtn.classList.toggle('active-tab', state.mode === 'analytics');
     tabCustomizeBtn.classList.toggle('active-tab', state.mode === 'customize');
     tabSupabaseBtn.classList.toggle('active-tab', state.mode === 'supabase');
 
     if (mobAdminAlbums) mobAdminAlbums.classList.toggle('active', state.mode === 'album' && mobileViewMode === 'list');
     if (mobAdminUpload) mobAdminUpload.classList.toggle('active', state.mode === 'album' && mobileViewMode === 'editor');
+    if (mobAdminAnalytics) mobAdminAnalytics.classList.toggle('active', state.mode === 'analytics');
     if (mobAdminCustomize) mobAdminCustomize.classList.toggle('active', state.mode === 'customize');
     if (mobAdminSupabase) mobAdminSupabase.classList.toggle('active', state.mode === 'supabase');
   }
@@ -240,6 +250,42 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     // 2. Direct Browser -> Supabase Cloud execution (for Cloudflare Pages / Static Deploy)
     if (url === '/api/portfolio' && method === 'GET') {
       return await sbReadPortfolio();
+    }
+
+    if (url === '/api/analytics' && method === 'GET') {
+      const sb = getBrowserSbConfig();
+      if (sb.enabled && sb.url && sb.key) {
+        try {
+          const res = await fetch(`${sb.url}/rest/v1/portfolio_store?id=eq.analytics&select=data`, {
+            headers: { 'apikey': sb.key, 'Authorization': `Bearer ${sb.key}` }
+          });
+          if (res.ok) {
+            const rows = await res.json();
+            if (Array.isArray(rows) && rows.length > 0 && rows[0].data) {
+              return { ok: true, analytics: rows[0].data };
+            }
+          }
+        } catch (e) {}
+      }
+      return { ok: true, analytics: { version: 1, days: {}, recent: [] } };
+    }
+
+    if (url === '/api/analytics' && method === 'DELETE') {
+      const fresh = { version: 1, days: {}, recent: [] };
+      const sb = getBrowserSbConfig();
+      if (sb.enabled && sb.url && sb.key) {
+        await fetch(`${sb.url}/rest/v1/portfolio_store`, {
+          method: 'POST',
+          headers: {
+            'apikey': sb.key,
+            'Authorization': `Bearer ${sb.key}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify({ id: 'analytics', data: fresh, updated_at: new Date().toISOString() })
+        });
+      }
+      return { ok: true, analytics: fresh };
     }
 
     if (url === '/api/supabase/config' && method === 'GET') {
@@ -459,6 +505,21 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     return out;
   }
 
+  async function loadAnalytics(silent = false) {
+    try {
+      const res = await apiFetch('/api/analytics');
+      if (res && res.analytics) {
+        state.analytics = {
+          version: 1,
+          days: res.analytics.days || {},
+          recent: Array.isArray(res.analytics.recent) ? res.analytics.recent : []
+        };
+      }
+    } catch (e) {
+      if (!silent) showToast(`Erro ao carregar métricas: ${e.message}`);
+    }
+  }
+
   async function loadPortfolio() {
     const data = await apiFetch('/api/portfolio');
     state.settings = sanitizeLegacyDefaults(data.settings || {});
@@ -470,6 +531,7 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       const sbCfg = await apiFetch('/api/supabase/config');
       state.supabaseConfig = sbCfg;
     } catch (e) {}
+    await loadAnalytics(true);
     renderSidebar();
     renderEditor();
   }
@@ -890,6 +952,10 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
   // Main Router for Right Editor Panel
   function renderEditor() {
     syncTopbarTabs();
+    if (state.mode === 'analytics') {
+      renderAnalyticsDashboard();
+      return;
+    }
     if (state.mode === 'customize') {
       renderCustomizationEditor();
       return;
@@ -2081,6 +2147,710 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     });
   }
 
+  // =========================================================
+  // 4. ANALYTICS & CLICKS DASHBOARD (Unique/Total, Weekdays Chart, Weekly/Monthly Filters & Insights)
+  // =========================================================
+  const WEEKDAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+  const WEEKDAY_FULL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+  function toLocalDateKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function parseDateKey(key) {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+  }
+
+  function addDaysLocal(d, days) {
+    const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, 12, 0, 0);
+    return copy;
+  }
+
+  function fmtShortDM(d) {
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function buildPeriodRange(filter, allDayKeys) {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+    const mode = filter.mode || 'week';
+    const offset = Number(filter.offset) || 0;
+
+    if (mode === 'week') {
+      const startOfThisWeek = addDaysLocal(today, -today.getDay()); // Sunday
+      const start = addDaysLocal(startOfThisWeek, offset * 7);
+      const end = addDaysLocal(start, 6);
+      const keys = [];
+      for (let i = 0; i < 7; i++) keys.push(toLocalDateKey(addDaysLocal(start, i)));
+
+      const prevStart = addDaysLocal(start, -7);
+      const prevKeys = [];
+      for (let i = 0; i < 7; i++) prevKeys.push(toLocalDateKey(addDaysLocal(prevStart, i)));
+
+      const suffix = offset === 0 ? ' · SEMANA ATUAL' : (offset === -1 ? ' · SEMANA PASSADA' : '');
+      return {
+        keys,
+        prevKeys,
+        label: `${fmtShortDM(start)} – ${fmtShortDM(end)}/${end.getFullYear()}${suffix}`,
+        compareLabel: 'vs semana ant.',
+        canStep: true
+      };
+    }
+
+    if (mode === 'month') {
+      const targetMonthDate = new Date(today.getFullYear(), today.getMonth() + offset, 1, 12, 0, 0);
+      const y = targetMonthDate.getFullYear();
+      const m = targetMonthDate.getMonth();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const keys = [];
+      for (let day = 1; day <= daysInMonth; day++) {
+        keys.push(toLocalDateKey(new Date(y, m, day, 12, 0, 0)));
+      }
+
+      const prevDate = new Date(y, m - 1, 1, 12, 0, 0);
+      const py = prevDate.getFullYear();
+      const pm = prevDate.getMonth();
+      const prevDaysCount = new Date(py, pm + 1, 0).getDate();
+      const prevKeys = [];
+      for (let day = 1; day <= prevDaysCount; day++) {
+        prevKeys.push(toLocalDateKey(new Date(py, pm, day, 12, 0, 0)));
+      }
+
+      return {
+        keys,
+        prevKeys,
+        label: `${MONTH_NAMES[m].toUpperCase()} ${y}`,
+        compareLabel: 'vs mês ant.',
+        canStep: true
+      };
+    }
+
+    if (mode === '30d') {
+      const keys = [];
+      for (let i = 29; i >= 0; i--) keys.push(toLocalDateKey(addDaysLocal(today, -i)));
+      const prevKeys = [];
+      for (let i = 59; i >= 30; i--) prevKeys.push(toLocalDateKey(addDaysLocal(today, -i)));
+      return {
+        keys,
+        prevKeys,
+        label: `ÚLTIMOS 30 DIAS (${fmtShortDM(addDaysLocal(today, -29))} – ${fmtShortDM(today)})`,
+        compareLabel: 'vs 30d ant.',
+        canStep: false
+      };
+    }
+
+    // 'all'
+    const sorted = [...allDayKeys].sort();
+    const keys = sorted.length > 0 ? sorted : [toLocalDateKey(today)];
+    return {
+      keys,
+      prevKeys: [],
+      label: sorted.length > 1 ? `TODO O PERÍODO (${fmtShortDM(parseDateKey(sorted[0]))} – ${fmtShortDM(parseDateKey(sorted[sorted.length - 1]))})` : 'TODO O PERÍODO',
+      compareLabel: '',
+      canStep: false
+    };
+  }
+
+  function computeAnalyticsSummary(analytics, dateKeys, mode) {
+    const daysMap = (analytics && analytics.days) || {};
+    const visitorSet = new Set();
+    let overflowUnique = 0;
+    let totalClicks = 0;
+    let mobile = 0;
+    let desktop = 0;
+    let whatsapp = 0;
+    let instagram = 0;
+    let email = 0;
+    let contactForm = 0;
+    let lightbox = 0;
+    let audio = 0;
+
+    const albumCounts = {};
+    const albumVisitorSets = {};
+    const referrerCounts = {};
+    const hoursTotals = new Array(24).fill(0);
+
+    const weekdays = WEEKDAY_SHORT.map((short, idx) => ({
+      idx,
+      short,
+      full: WEEKDAY_FULL[idx],
+      total: 0,
+      visitorSet: new Set(),
+      overflowUnique: 0,
+      dateHint: ''
+    }));
+
+    const timeline = [];
+
+    dateKeys.forEach((key) => {
+      const d = parseDateKey(key);
+      const dow = d.getDay();
+      if (mode === 'week') weekdays[dow].dateHint = fmtShortDM(d);
+
+      const b = daysMap[key];
+      if (!b) {
+        timeline.push({ key, label: mode === 'week' ? WEEKDAY_SHORT[dow] : String(d.getDate()).padStart(2, '0'), dateHint: fmtShortDM(d), total: 0, unique: 0 });
+        return;
+      }
+
+      const dayTotal = Number(b.total) || 0;
+      const dayVisitors = Array.isArray(b.visitors) ? b.visitors : [];
+      const dayOverflow = Number(b.overflowUnique) || 0;
+      const dayUnique = dayVisitors.length + dayOverflow;
+
+      totalClicks += dayTotal;
+      overflowUnique += dayOverflow;
+      dayVisitors.forEach((v) => {
+        visitorSet.add(v);
+        weekdays[dow].visitorSet.add(v);
+      });
+      weekdays[dow].total += dayTotal;
+      weekdays[dow].overflowUnique += dayOverflow;
+
+      mobile += Number(b.mobile) || 0;
+      desktop += Number(b.desktop) || 0;
+      whatsapp += Number(b.whatsapp) || 0;
+      instagram += Number(b.instagram) || 0;
+      email += Number(b.email) || 0;
+      contactForm += Number(b.contactForm) || 0;
+      lightbox += Number(b.lightbox) || 0;
+      audio += Number(b.audio) || 0;
+
+      if (b.albums && typeof b.albums === 'object') {
+        Object.entries(b.albums).forEach(([slug, cnt]) => {
+          albumCounts[slug] = (albumCounts[slug] || 0) + (Number(cnt) || 0);
+        });
+      }
+      if (b.albumVisitors && typeof b.albumVisitors === 'object') {
+        Object.entries(b.albumVisitors).forEach(([slug, list]) => {
+          if (!albumVisitorSets[slug]) albumVisitorSets[slug] = new Set();
+          if (Array.isArray(list)) list.forEach((v) => albumVisitorSets[slug].add(v));
+        });
+      }
+      if (b.referrers && typeof b.referrers === 'object') {
+        Object.entries(b.referrers).forEach(([ref, cnt]) => {
+          referrerCounts[ref] = (referrerCounts[ref] || 0) + (Number(cnt) || 0);
+        });
+      }
+      if (Array.isArray(b.hours)) {
+        for (let h = 0; h < 24; h++) {
+          hoursTotals[h] += Number(b.hours[h]) || 0;
+        }
+      }
+
+      timeline.push({
+        key,
+        label: mode === 'week' ? WEEKDAY_SHORT[dow] : String(d.getDate()).padStart(2, '0'),
+        dateHint: fmtShortDM(d),
+        total: dayTotal,
+        unique: dayUnique
+      });
+    });
+
+    const uniqueClicks = visitorSet.size + overflowUnique;
+    const leads = whatsapp + instagram + email + contactForm;
+    const conversionRate = uniqueClicks > 0 ? ((leads / uniqueClicks) * 100) : 0;
+    const avgPerVisitor = uniqueClicks > 0 ? (totalClicks / uniqueClicks) : 0;
+
+    const weekdayStats = weekdays.map((w) => ({
+      idx: w.idx,
+      short: w.short,
+      full: w.full,
+      total: w.total,
+      unique: w.visitorSet.size + w.overflowUnique,
+      dateHint: w.dateHint
+    }));
+
+    let peakWeekday = null;
+    weekdayStats.forEach((w) => {
+      if (w.total > 0 && (!peakWeekday || w.total > peakWeekday.total)) {
+        peakWeekday = w;
+      }
+    });
+
+    const topAlbums = Object.entries(albumCounts)
+      .map(([slug, count]) => {
+        const albumObj = state.albums.find((a) => a.slug === slug || a.id === slug);
+        const coverSrc = (albumObj && albumObj.cover && albumObj.cover.src) || (albumObj && albumObj.photos && albumObj.photos[0] && albumObj.photos[0].src) || '/favicon.svg';
+        return {
+          slug,
+          title: albumObj ? albumObj.title : slug,
+          coverSrc,
+          total: count,
+          unique: albumVisitorSets[slug] ? albumVisitorSets[slug].size : 0
+        };
+      })
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 8);
+
+    const referrers = Object.entries(referrerCounts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+
+    const shifts = [
+      { label: 'MADRUGADA', range: '00h–05h', count: hoursTotals.slice(0, 6).reduce((a, b) => a + b, 0) },
+      { label: 'MANHÃ', range: '06h–11h', count: hoursTotals.slice(6, 12).reduce((a, b) => a + b, 0) },
+      { label: 'TARDE', range: '12h–17h', count: hoursTotals.slice(12, 18).reduce((a, b) => a + b, 0) },
+      { label: 'NOITE', range: '18h–23h', count: hoursTotals.slice(18, 24).reduce((a, b) => a + b, 0) }
+    ];
+    let peakShiftCount = 0;
+    shifts.forEach((sh) => { if (sh.count > peakShiftCount) peakShiftCount = sh.count; });
+
+    return {
+      totalClicks,
+      uniqueClicks,
+      leads,
+      conversionRate,
+      avgPerVisitor,
+      weekdayStats,
+      peakWeekday,
+      timeline,
+      topAlbums,
+      channels: { whatsapp, instagram, email, contactForm, lightbox, audio },
+      devices: { mobile, desktop },
+      referrers,
+      shifts,
+      peakShiftCount
+    };
+  }
+
+  function fmtDeltaBadge(curr, prev, compareLabel) {
+    if (!compareLabel) return '<span class="kpi-delta flat">HISTÓRICO</span>';
+    if (prev === 0 && curr === 0) return `<span class="kpi-delta flat">0% ${compareLabel}</span>`;
+    if (prev === 0 && curr > 0) return `<span class="kpi-delta up">+100% ${compareLabel}</span>`;
+    const pct = Math.round(((curr - prev) / prev) * 100);
+    const cls = pct > 0 ? 'up' : (pct < 0 ? 'down' : 'flat');
+    const sign = pct > 0 ? '+' : '';
+    return `<span class="kpi-delta ${cls}">${sign}${pct}% ${compareLabel}</span>`;
+  }
+
+  function fmtRelativeTime(iso) {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  }
+
+  function exportAnalyticsCsv(range, analytics) {
+    const daysMap = (analytics && analytics.days) || {};
+    const header = ['Data', 'Dia da Semana', 'Cliques Totais', 'Cliques Unicos', 'WhatsApp', 'Instagram', 'Email', 'Formulario', 'Fotos HD', 'Musicas MP3', 'Mobile', 'Desktop'];
+    const rows = [header.join(';')];
+    range.keys.forEach((key) => {
+      const d = parseDateKey(key);
+      const b = daysMap[key] || {};
+      const uniq = (Array.isArray(b.visitors) ? b.visitors.length : 0) + (Number(b.overflowUnique) || 0);
+      rows.push([
+        key,
+        WEEKDAY_FULL[d.getDay()],
+        Number(b.total) || 0,
+        uniq,
+        Number(b.whatsapp) || 0,
+        Number(b.instagram) || 0,
+        Number(b.email) || 0,
+        Number(b.contactForm) || 0,
+        Number(b.lightbox) || 0,
+        Number(b.audio) || 0,
+        Number(b.mobile) || 0,
+        Number(b.desktop) || 0
+      ].join(';'));
+    });
+    const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `metricas-portfolio-${state.analyticsFilter.mode}-${toLocalDateKey(new Date())}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Relatório CSV exportado!');
+  }
+
+  function renderAnalyticsDashboard() {
+    const filter = state.analyticsFilter;
+    const allDayKeys = Object.keys((state.analytics && state.analytics.days) || {});
+    const range = buildPeriodRange(filter, allDayKeys);
+    const summary = computeAnalyticsSummary(state.analytics, range.keys, filter.mode);
+    const prevSummary = range.prevKeys.length > 0 ? computeAnalyticsSummary(state.analytics, range.prevKeys, filter.mode) : { totalClicks: 0, uniqueClicks: 0, leads: 0 };
+
+    const showTotal = filter.metric !== 'unique';
+    const showUnique = filter.metric !== 'total';
+    const maxWeekdayVal = Math.max(
+      1,
+      ...summary.weekdayStats.map((w) => Math.max(showTotal ? w.total : 0, showUnique ? w.unique : 0))
+    );
+    const maxTimelineVal = Math.max(1, ...summary.timeline.map((t) => (filter.metric === 'unique' ? t.unique : t.total)));
+
+    const totalDev = summary.devices.mobile + summary.devices.desktop;
+    const mobPct = totalDev > 0 ? Math.round((summary.devices.mobile / totalDev) * 100) : 50;
+    const deskPct = totalDev > 0 ? (100 - mobPct) : 50;
+
+    const totalRefs = summary.referrers.reduce((acc, r) => acc + r.count, 0);
+    const maxAlbumClicks = summary.topAlbums.length > 0 ? Math.max(1, summary.topAlbums[0].total) : 1;
+    const ignoreSelf = localStorage.getItem('pf_ignore_analytics') === '1';
+    const recentList = Array.isArray(state.analytics.recent) ? state.analytics.recent.slice(0, 15) : [];
+
+    editorPanel.innerHTML = `
+      <div class="panel-header">
+        <h2>📊 MÉTRICAS & CONTADOR DE CLIQUES</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm" id="btn-refresh-analytics">↻ ATUALIZAR</button>
+          <button type="button" class="btn btn-sm" id="btn-export-csv">↓ EXPORTAR CSV</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-reset-analytics">✕ ZERAR</button>
+        </div>
+      </div>
+
+      <div class="editor-body">
+        <!-- FILTROS: SEMANAL / MENSAL / 30D / TUDO + NAVEGAÇÃO DE PERÍODO -->
+        <div class="analytics-filter-bar">
+          <div class="analytics-pill-group">
+            <button type="button" class="analytics-pill ${filter.mode === 'week' ? 'active' : ''}" data-period-mode="week">SEMANAL</button>
+            <button type="button" class="analytics-pill ${filter.mode === 'month' ? 'active' : ''}" data-period-mode="month">MENSAL</button>
+            <button type="button" class="analytics-pill ${filter.mode === '30d' ? 'active' : ''}" data-period-mode="30d">30 DIAS</button>
+            <button type="button" class="analytics-pill ${filter.mode === 'all' ? 'active' : ''}" data-period-mode="all">TUDO</button>
+          </div>
+
+          <div class="analytics-period-nav">
+            ${range.canStep ? `<button type="button" class="btn btn-sm" id="btn-period-prev">&larr;</button>` : ''}
+            <span class="analytics-period-label">${esc(range.label)}</span>
+            ${range.canStep ? `<button type="button" class="btn btn-sm" id="btn-period-next" ${filter.offset >= 0 ? 'disabled style="opacity:0.4;pointer-events:none"' : ''}>&rarr;</button>` : ''}
+            ${range.canStep && filter.offset < 0 ? `<button type="button" class="btn btn-sm" id="btn-period-today">ATUAL</button>` : ''}
+          </div>
+        </div>
+
+        <!-- KPI CARDS: CLIQUES TOTAIS, ÚNICOS, LEADS E ENGAJAMENTO -->
+        <div class="analytics-kpi-grid">
+          <div class="kpi-card kpi-dark">
+            <span class="kpi-label">▪ CLIQUES TOTAIS</span>
+            <span class="kpi-value">${summary.totalClicks.toLocaleString('pt-BR')}</span>
+            <div class="kpi-sub">
+              ${fmtDeltaBadge(summary.totalClicks, prevSummary.totalClicks, range.compareLabel)}
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">▪ CLIQUES ÚNICOS (VISITANTES)</span>
+            <span class="kpi-value">${summary.uniqueClicks.toLocaleString('pt-BR')}</span>
+            <div class="kpi-sub">
+              ${fmtDeltaBadge(summary.uniqueClicks, prevSummary.uniqueClicks, range.compareLabel)}
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">▪ CONTATOS / LEADS</span>
+            <span class="kpi-value">${summary.leads.toLocaleString('pt-BR')}</span>
+            <div class="kpi-sub">
+              <span>CONVERSÃO: <strong>${summary.conversionRate.toFixed(1)}%</strong></span>
+              <span>WA: ${summary.channels.whatsapp}</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">▪ ENGAJAMENTO & PICO</span>
+            <span class="kpi-value">${summary.avgPerVisitor.toFixed(1)}x</span>
+            <div class="kpi-sub">
+              <span>CLIQUES/VISITANTE</span>
+              <span>PICO: <strong>${summary.peakWeekday ? summary.peakWeekday.short : '—'}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- GRÁFICO PRINCIPAL: CLIQUES POR DIA DA SEMANA (DOM -> SÁB) -->
+        <div class="settings-section-card">
+          <div class="settings-section-header">
+            <h3>▪ CLIQUES POR DIA DA SEMANA (${filter.mode === 'week' ? 'SEMANA SELECIONADA' : (filter.mode === 'month' ? 'ACUMULADO NO MÊS' : 'PERÍODO SELECIONADO')})</h3>
+            <div class="analytics-pill-group">
+              <button type="button" class="analytics-pill ${filter.metric === 'both' ? 'active' : ''}" data-chart-metric="both">TOTAIS + ÚNICOS</button>
+              <button type="button" class="analytics-pill ${filter.metric === 'total' ? 'active' : ''}" data-chart-metric="total">SÓ TOTAIS</button>
+              <button type="button" class="analytics-pill ${filter.metric === 'unique' ? 'active' : ''}" data-chart-metric="unique">SÓ ÚNICOS</button>
+            </div>
+          </div>
+
+          <div class="chart-legend">
+            ${showTotal ? '<span><i class="legend-dot total"></i>Cliques Totais</span>' : ''}
+            ${showUnique ? '<span><i class="legend-dot unique"></i>Cliques Únicos</span>' : ''}
+            ${summary.peakWeekday ? `<span style="margin-left:auto;color:#15803d;font-weight:700">★ DIA DE PICO: ${summary.peakWeekday.full.toUpperCase()} (${summary.peakWeekday.total} TOTAIS · ${summary.peakWeekday.unique} ÚNICOS)</span>` : ''}
+          </div>
+
+          <div class="weekday-chart-wrap">
+            ${summary.weekdayStats.map((w) => {
+              const totalPct = w.total > 0 ? Math.max(4, Math.round((w.total / maxWeekdayVal) * 100)) : 0;
+              const uniquePct = w.unique > 0 ? Math.max(4, Math.round((w.unique / maxWeekdayVal) * 100)) : 0;
+              const isPeak = summary.peakWeekday && summary.peakWeekday.idx === w.idx && w.total > 0;
+              return `
+                <div class="weekday-col ${isPeak ? 'is-peak' : ''}" title="${esc(w.full)}: ${w.total} cliques totais | ${w.unique} únicos">
+                  <div class="weekday-bars">
+                    ${showTotal ? `
+                      <div class="w-bar-slot">
+                        <span class="w-bar-val">${w.total}</span>
+                        <div class="w-bar bar-total" style="height:${totalPct}%"></div>
+                      </div>
+                    ` : ''}
+                    ${showUnique ? `
+                      <div class="w-bar-slot">
+                        <span class="w-bar-val">${w.unique}</span>
+                        <div class="w-bar bar-unique" style="height:${uniquePct}%"></div>
+                      </div>
+                    ` : ''}
+                  </div>
+                  <span class="weekday-label">${w.short}</span>
+                  ${w.dateHint ? `<span class="weekday-sub">${w.dateHint}</span>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- GRÁFICO COMPLEMENTAR: EVOLUÇÃO DIA A DIA NO PERÍODO -->
+        ${summary.timeline.length > 1 ? `
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ EVOLUÇÃO DIA A DIA (${filter.metric === 'unique' ? 'CLIQUES ÚNICOS' : 'CLIQUES TOTAIS'})</h3>
+              <span class="mono-title">${summary.timeline.length} DIAS NO PERÍODO</span>
+            </div>
+            <div class="timeline-scroll">
+              <div class="timeline-bars">
+                ${summary.timeline.map((pt) => {
+                  const val = filter.metric === 'unique' ? pt.unique : pt.total;
+                  const pct = val > 0 ? Math.max(5, Math.round((val / maxTimelineVal) * 100)) : 2;
+                  return `
+                    <div class="tl-col" title="${pt.dateHint}: ${pt.total} totais · ${pt.unique} únicos">
+                      <span class="tl-val">${val > 0 ? val : ''}</span>
+                      <div class="tl-bar ${val === 0 ? 'zero' : ''}" style="height:${pct}%"></div>
+                      <span class="tl-lbl">${pt.label}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- COMPLEMENTOS ESTRATÉGICOS: TOP ÁLBUNS + CANAIS DE CONVERSÃO -->
+        <div class="analytics-two-col">
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ ÁLBUNS MAIS CLICADOS</h3>
+              <span class="mono-title">TOP ${summary.topAlbums.length}</span>
+            </div>
+            ${summary.topAlbums.length > 0 ? `
+              <div class="rank-list">
+                ${summary.topAlbums.map((alb, i) => {
+                  const pct = Math.round((alb.total / maxAlbumClicks) * 100);
+                  return `
+                    <div class="rank-row">
+                      <span class="mono-title">[${String(i + 1).padStart(2, '0')}]</span>
+                      <img src="${esc(alb.coverSrc)}" alt="" class="rank-thumb">
+                      <div class="rank-info">
+                        <div class="rank-title-row">
+                          <span>${esc(alb.title)}</span>
+                          <span class="rank-stats">${alb.total} TOT · ${alb.unique} ÚN</span>
+                        </div>
+                        <div class="mini-bar-track">
+                          <div class="mini-bar-fill" style="width:${pct}%"></div>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `<p style="margin:0;color:var(--gray);font-size:12px">Nenhum clique em álbum registrado neste período ainda. Quando seus clientes abrirem os álbuns, o ranking aparecerá aqui!</p>`}
+          </div>
+
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ CONVERSÕES & INTERAÇÕES</h3>
+              <span class="mono-title">DETALHES</span>
+            </div>
+            <div class="rank-list">
+              ${[
+                { name: 'Cliques no WhatsApp', val: summary.channels.whatsapp, icon: '💬' },
+                { name: 'Cliques no Instagram', val: summary.channels.instagram, icon: '📸' },
+                { name: 'Cliques no E-mail', val: summary.channels.email, icon: '✉️' },
+                { name: 'Formulário de Contato', val: summary.channels.contactForm, icon: '📩' },
+                { name: 'Fotos Ampliadas em HD (Lightbox)', val: summary.channels.lightbox, icon: '🔍' },
+                { name: 'Trilhas Sonoras MP3 Ouvidas', val: summary.channels.audio, icon: '♫' }
+              ].map((ch) => {
+                const maxCh = Math.max(1, summary.channels.whatsapp, summary.channels.instagram, summary.channels.email, summary.channels.contactForm, summary.channels.lightbox, summary.channels.audio);
+                const pct = ch.val > 0 ? Math.max(6, Math.round((ch.val / maxCh) * 100)) : 0;
+                return `
+                  <div class="rank-row">
+                    <span>${ch.icon}</span>
+                    <div class="rank-info">
+                      <div class="rank-title-row">
+                        <span>${ch.name}</span>
+                        <span class="rank-stats">${ch.val}</span>
+                      </div>
+                      <div class="mini-bar-track">
+                        <div class="mini-bar-fill" style="width:${pct}%"></div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- DISPOSITIVOS, ORIGENS DE TRÁFEGO & HORÁRIOS DE PICO -->
+        <div class="analytics-two-col">
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ DISPOSITIVOS & ORIGEM DOS CLIQUES</h3>
+            </div>
+
+            <div class="field">
+              <label>CELULAR (${mobPct}% · ${summary.devices.mobile}) VS COMPUTADOR (${deskPct}% · ${summary.devices.desktop})</label>
+              <div class="device-split-bar">
+                <div class="device-seg-mob" style="width:${mobPct}%">${mobPct >= 18 ? `MOBILE ${mobPct}%` : ''}</div>
+                <div class="device-seg-desk" style="width:${deskPct}%">${deskPct >= 18 ? `DESKTOP ${deskPct}%` : ''}</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>DE ONDE VÊM OS VISITANTES (ORIGEM)</label>
+              ${summary.referrers.length > 0 ? `
+                <div class="rank-list">
+                  ${summary.referrers.map((ref) => {
+                    const pct = totalRefs > 0 ? Math.round((ref.count / totalRefs) * 100) : 0;
+                    return `
+                      <div class="rank-row" style="padding:8px 10px">
+                        <div class="rank-info">
+                          <div class="rank-title-row">
+                            <span>${esc(ref.name)}</span>
+                            <span class="rank-stats">${ref.count} (${pct}%)</span>
+                          </div>
+                          <div class="mini-bar-track">
+                            <div class="mini-bar-fill" style="width:${pct}%"></div>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `<p style="margin:0;color:var(--gray);font-size:12px">Sem dados de origem neste período.</p>`}
+            </div>
+          </div>
+
+          <div class="settings-section-card">
+            <div class="settings-section-header">
+              <h3>▪ MELHORES HORÁRIOS (TURNOS) & ATIVIDADE RECENTE</h3>
+            </div>
+
+            <div class="shifts-grid">
+              ${summary.shifts.map((sh) => `
+                <div class="shift-box ${sh.count > 0 && sh.count === summary.peakShiftCount ? 'peak' : ''}">
+                  <span>${sh.label}</span>
+                  <strong>${sh.count}</strong>
+                  <span>${sh.range}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="field">
+              <label>ÚLTIMOS CLIQUES REGISTRADOS</label>
+              ${recentList.length > 0 ? `
+                <div class="recent-feed">
+                  ${recentList.map((ev) => `
+                    <div class="recent-item">
+                      <span>${ev.device === 'mobile' ? '📱' : '💻'} ${esc(ev.label || ev.type)}</span>
+                      <span class="recent-meta">${esc(ev.ref || 'Direto')} · ${fmtRelativeTime(ev.ts)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<p style="margin:0;color:var(--gray);font-size:12px">Nenhum evento recente registrado ainda. Abra seu portfólio em outra aba para ver os cliques aparecerem aqui ao vivo!</p>`}
+            </div>
+          </div>
+        </div>
+
+        <!-- OPÇÃO PRIVACIDADE DO DONO DO SITE -->
+        <div class="switch-box">
+          <div class="switch-label">
+            <strong>IGNORAR MEUS PRÓPRIOS CLIQUES NESTE NAVEGADOR</strong>
+            <span>Ative esta opção se quiser navegar no seu portfólio deste aparelho sem contar nas estatísticas acima.</span>
+          </div>
+          <input type="checkbox" class="toggle-input" id="toggle-ignore-self-analytics" ${ignoreSelf ? 'checked' : ''}>
+        </div>
+      </div>
+    `;
+
+    // Bind Filter & Action Handlers
+    editorPanel.querySelectorAll('[data-period-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.analyticsFilter.mode = btn.getAttribute('data-period-mode');
+        state.analyticsFilter.offset = 0;
+        renderAnalyticsDashboard();
+      });
+    });
+
+    editorPanel.querySelectorAll('[data-chart-metric]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.analyticsFilter.metric = btn.getAttribute('data-chart-metric');
+        renderAnalyticsDashboard();
+      });
+    });
+
+    const btnPrev = document.getElementById('btn-period-prev');
+    if (btnPrev) {
+      btnPrev.addEventListener('click', () => {
+        state.analyticsFilter.offset -= 1;
+        renderAnalyticsDashboard();
+      });
+    }
+
+    const btnNext = document.getElementById('btn-period-next');
+    if (btnNext) {
+      btnNext.addEventListener('click', () => {
+        if (state.analyticsFilter.offset < 0) {
+          state.analyticsFilter.offset += 1;
+          renderAnalyticsDashboard();
+        }
+      });
+    }
+
+    const btnToday = document.getElementById('btn-period-today');
+    if (btnToday) {
+      btnToday.addEventListener('click', () => {
+        state.analyticsFilter.offset = 0;
+        renderAnalyticsDashboard();
+      });
+    }
+
+    document.getElementById('btn-refresh-analytics').addEventListener('click', async () => {
+      await loadAnalytics(false);
+      renderAnalyticsDashboard();
+      showToast('Métricas atualizadas!');
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      exportAnalyticsCsv(range, state.analytics);
+    });
+
+    document.getElementById('btn-reset-analytics').addEventListener('click', async () => {
+      if (!confirm('Tem certeza que deseja ZERAR todos os contadores de cliques e gráficos? Esta ação não pode ser desfeita.')) return;
+      await apiFetch('/api/analytics', { method: 'DELETE' });
+      state.analytics = { version: 1, days: {}, recent: [] };
+      renderAnalyticsDashboard();
+      showToast('Contadores de métricas zerados!');
+    });
+
+    const toggleIgnore = document.getElementById('toggle-ignore-self-analytics');
+    if (toggleIgnore) {
+      toggleIgnore.addEventListener('change', () => {
+        if (toggleIgnore.checked) {
+          localStorage.setItem('pf_ignore_analytics', '1');
+          showToast('Seus cliques neste navegador serão ignorados!');
+        } else {
+          localStorage.removeItem('pf_ignore_analytics');
+          showToast('Contabilização neste navegador reativada!');
+        }
+      });
+    }
+  }
+
   // Topbar & Mobile Bottom Bar Tab Buttons
   tabAlbumsBtn.addEventListener('click', () => {
     state.mode = 'album';
@@ -2088,6 +2858,17 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
     renderSidebar();
     renderEditor();
   });
+
+  if (tabAnalyticsBtn) {
+    tabAnalyticsBtn.addEventListener('click', async () => {
+      state.mode = 'analytics';
+      setMobileView('editor');
+      renderSidebar();
+      renderEditor();
+      await loadAnalytics(true);
+      if (state.mode === 'analytics') renderAnalyticsDashboard();
+    });
+  }
 
   tabCustomizeBtn.addEventListener('click', () => {
     state.mode = 'customize';
@@ -2120,6 +2901,18 @@ CREATE POLICY "Exclusao de fotos pelo painel admin" ON storage.objects FOR DELET
       renderSidebar();
       renderEditor();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (mobAdminAnalytics) {
+    mobAdminAnalytics.addEventListener('click', async () => {
+      state.mode = 'analytics';
+      setMobileView('editor');
+      renderSidebar();
+      renderEditor();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      await loadAnalytics(true);
+      if (state.mode === 'analytics') renderAnalyticsDashboard();
     });
   }
 
